@@ -13,7 +13,6 @@ import (
 	"math"
 	"math/big"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -31,6 +30,7 @@ import (
 	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/mongorepo"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/transport/smtp"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/logger"
+	"github.com/BloomHealthApp/bloom-health-service/pkg/utils"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/utils/clock"
 )
 
@@ -220,13 +220,9 @@ func (s *authService) RequestSignUp(ctx context.Context, req *request.SignUpReq)
 }
 
 func (s *authService) RequestSignIn(ctx context.Context, req *request.SignInReq) (*response.ChallengeResponse, apperrors.IHttpError) {
-	decoy := func() (*response.ChallengeResponse, apperrors.IHttpError) {
-		id, err := randomToken()
-		if err != nil {
-			return nil, internalErr(s.log, ctx, "signin: decoy generation failed", err)
-		}
-		return &response.ChallengeResponse{Status: "sent", ChallengeID: id}, nil
-	}
+	// Sign-in says when there's no account (the user chose clear errors over hiding which emails and phones are
+	// registered); the per-identifier and per-IP limits are what slow down anyone probing numbers.
+	notFound := apperrors.AccountNotFoundError("no account uses this email or phone")
 	var (
 		u   *dao.User
 		err error
@@ -236,29 +232,29 @@ func (s *authService) RequestSignIn(ctx context.Context, req *request.SignInReq)
 	} else {
 		u, err = s.users.ByPhone(ctx, req.Identifier)
 	}
-	if err != nil {
-		switch {
-		case !apperrors.IsNotFound(err):
-			s.log.Error(ctx, "signin: lookup failed", map[string]any{"err": err.Error()})
-		case !req.IsEmail && !strings.HasPrefix(req.Identifier, "decoy|"):
-			// Never log the number. This shows how often phone sign-in finds no account, which the caller can't see.
+	if apperrors.IsNotFound(err) {
+		if !req.IsEmail {
+			// Never log the number. This shows how often phone sign-in finds no account.
 			s.log.Info(ctx, "signin: no account for phone", nil)
 		}
-		return decoy()
+		return nil, notFound
+	}
+	if err != nil {
+		return nil, internalErr(s.log, ctx, "signin: lookup failed", err)
 	}
 	if s.eraseIfOverdue(ctx, u) {
-		return decoy() // the grace period is over: the account no longer exists
+		return nil, notFound // the grace period is over: the account no longer exists
 	}
 	email := request.NormalizeEmail(u.Email)
+	masked := utils.MaskEmail(email)
 	if cur, _ := s.cooldown(ctx, email); cur != nil && cur.Purpose == dao.OTPPurposeSignIn {
-		return &response.ChallengeResponse{Status: "sent", ChallengeID: cur.ChallengeID}, nil // code already mailed
+		return &response.ChallengeResponse{Status: "sent", ChallengeID: cur.ChallengeID, MaskedEmail: masked}, nil // code already mailed
 	}
 	id, err := s.sendChallenge(ctx, dao.OTPPurposeSignIn, email, "", "", "", "")
 	if err != nil {
-		s.log.Error(ctx, "signin: could not issue code", map[string]any{"err": err.Error()})
-		return decoy() // never reveal the failure: the caller sees the same answer as for unknown accounts
+		return nil, internalErr(s.log, ctx, "signin: could not issue code", err)
 	}
-	return &response.ChallengeResponse{Status: "sent", ChallengeID: id}, nil
+	return &response.ChallengeResponse{Status: "sent", ChallengeID: id, MaskedEmail: masked}, nil
 }
 
 func (s *authService) VerifyOTP(ctx context.Context, req *request.OTPVerifyReq) (*response.AuthResponse, apperrors.IHttpError) {

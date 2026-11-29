@@ -102,19 +102,21 @@ func TestDeleteAccountPage(t *testing.T) {
 	require.NotContains(t, body, "<script")
 }
 
-func TestPerIdentifierRateLimitDoesNotRevealAndVerifyReturns429(t *testing.T) {
+func TestSignInPerIdentifierRateLimitReturns429(t *testing.T) {
 	e := setup(t)
-	// signin request: burst of 3 per identifier, further requests still answer 202 (decoy challenge)
-	// but send nothing new
-	for i := 0; i < 6; i++ {
+	// signin request: burst of 3 per identifier; after that an honest 429, and nothing more is mailed
+	for i := 0; i < 3; i++ {
 		resp, body := raw(t, e, "POST", "/v1/auth/signin/request", "", `{"identifier":"anu@example.com"}`)
 		require.Equal(t, 202, resp.StatusCode)
 		var parsed map[string]string
 		require.NoError(t, json.Unmarshal([]byte(body), &parsed))
 		require.Equal(t, "sent", parsed["status"])
 		require.NotEmpty(t, parsed["challengeId"])
-		require.Len(t, parsed, 2)
+		require.Equal(t, "a•••••@example.com", parsed["maskedEmail"])
 	}
+	resp, _ := raw(t, e, "POST", "/v1/auth/signin/request", "", `{"identifier":"anu@example.com"}`)
+	require.Equal(t, 429, resp.StatusCode)
+	require.Equal(t, "60", resp.Header.Get("Retry-After"))
 	require.Len(t, e.mail.Messages, 3, "mails stop at the per-identifier burst")
 }
 

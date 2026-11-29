@@ -2,6 +2,7 @@ package httpserver_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -148,6 +149,7 @@ func TestSignInByPhoneMailsTheMappedEmail(t *testing.T) {
 		st, resp := e.do("POST", "/v1/auth/signin/request", "", map[string]any{"identifier": id})
 		require.Equal(t, 202, st, id)
 		require.Equal(t, "sent", resp["status"])
+		require.Equal(t, "ri•••••@example.com", resp["maskedEmail"], "says where the code went, masked")
 		require.Len(t, e.mail.Messages, 1, id)
 		require.Equal(t, "riya@example.com", e.mail.Messages[0].To, "the code goes to the email on file, never to the phone")
 		require.Contains(t, e.mail.Messages[0].HTML, "Welcome back")
@@ -159,34 +161,20 @@ func TestSignInByPhoneMailsTheMappedEmail(t *testing.T) {
 	}
 }
 
-func TestSignInUnknownIdentifierGetsDecoyAndNoMail(t *testing.T) {
+func TestSignInUnknownIdentifierIsNotFoundAndSendsNoMail(t *testing.T) {
 	e := setup(t)
 	e.relaxLimits()
 	e.signup("Riya", "9876543210", "riya@example.com")
 	e.mail.Messages = nil
 
-	var decoys []string
 	for _, id := range []string{"9111111111", "+14155550000", "ghost@example.com"} {
 		st, resp := e.do("POST", "/v1/auth/signin/request", "", map[string]any{"identifier": id})
-		require.Equal(t, 202, st, id)
-		require.Equal(t, "sent", resp["status"])
-		require.Len(t, resp, 2, "same shape as a real response")
-		cid, _ := resp["challengeId"].(string)
-		require.NotEmpty(t, cid)
-		decoys = append(decoys, cid)
+		require.Equal(t, 404, st, id)
+		errBody := resp["error"].(map[string]any)
+		require.Equal(t, "account_not_found", errBody["code"])
+		require.NotContains(t, fmt.Sprint(resp), "riya", "never hints at another account")
 	}
 	require.Empty(t, e.mail.Messages, "nothing is mailed for unknown identifiers")
-	// A real challenge looks the same (opaque string of the same length).
-	_, real := e.do("POST", "/v1/auth/signin/request", "", map[string]any{"identifier": "riya@example.com"})
-	require.Len(t, real["challengeId"], len(decoys[0]))
-
-	// decoys never verify, whatever code is tried
-	for _, cid := range decoys {
-		for _, code := range []string{"000000", "123456", codeRe.FindString(e.mail.Messages[0].Body)} {
-			st, _ := e.do("POST", "/v1/auth/otp/verify", "", map[string]any{"challengeId": cid, "code": code})
-			require.Equal(t, 401, st)
-		}
-	}
 	_, err := e.repos.Users.ByEmail(context.Background(), "ghost@example.com")
 	require.Error(t, err, "signin never creates accounts")
 }
