@@ -175,6 +175,7 @@ func TestRequestSignIn(t *testing.T) {
 		resp, herr := svc.RequestSignIn(ctx, &request.SignInReq{Identifier: "anu@example.com", IsEmail: true})
 		require.Nil(t, herr)
 		require.Equal(t, saved.ChallengeID, resp.ChallengeID)
+		require.Equal(t, "a•••••@example.com", resp.MaskedEmail)
 		require.Equal(t, dao.OTPPurposeSignIn, saved.Purpose)
 		msgs := m.mailer.Snapshot()
 		require.Len(t, msgs, 1)
@@ -196,19 +197,24 @@ func TestRequestSignIn(t *testing.T) {
 		require.Equal(t, "anu@example.com", msgs[0].To)
 		require.Equal(t, "anu@example.com", saved.Email)
 	})
-	t.Run("unknown identifier gets a decoy, nothing stored or sent", func(t *testing.T) {
+	t.Run("unknown identifier is account_not_found, nothing stored or sent", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		svc, m := createAuthService(ctrl, func(m *authMocks) {
-			m.users.EXPECT().ByPhone(gomock.Any(), "+10000000000").Return(nil, apperrors.ErrRepoNotFound).Times(2)
+			m.users.EXPECT().ByPhone(gomock.Any(), "+10000000000").Return(nil, apperrors.ErrRepoNotFound)
 			// no otps.Save expectation: storing a challenge would fail the test
 		})
-		a, herr := svc.RequestSignIn(ctx, &request.SignInReq{Identifier: "+10000000000"})
-		require.Nil(t, herr)
-		b, _ := svc.RequestSignIn(ctx, &request.SignInReq{Identifier: "+10000000000"})
-		require.Equal(t, "sent", a.Status)
-		require.NotEmpty(t, a.ChallengeID)
-		require.NotEqual(t, a.ChallengeID, b.ChallengeID, "decoys are random")
+		resp, herr := svc.RequestSignIn(ctx, &request.SignInReq{Identifier: "+10000000000"})
+		require.Nil(t, resp)
+		requireStatus(t, herr, 404, "account_not_found")
 		require.Empty(t, m.mailer.Snapshot())
+	})
+	t.Run("a lookup failure is an internal error, not a missing account", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		svc, _ := createAuthService(ctrl, func(m *authMocks) {
+			m.users.EXPECT().ByEmail(gomock.Any(), "anu@example.com").Return(nil, errors.New("db down"))
+		})
+		_, herr := svc.RequestSignIn(ctx, &request.SignInReq{Identifier: "anu@example.com", IsEmail: true})
+		requireStatus(t, herr, 500, "internal")
 	})
 	t.Run("cooldown returns the live challenge and sends nothing", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
@@ -220,6 +226,7 @@ func TestRequestSignIn(t *testing.T) {
 		resp, herr := svc.RequestSignIn(ctx, &request.SignInReq{Identifier: "anu@example.com", IsEmail: true})
 		require.Nil(t, herr)
 		require.Equal(t, "live", resp.ChallengeID)
+		require.Equal(t, "a•••••@example.com", resp.MaskedEmail)
 		require.Empty(t, m.mailer.Snapshot())
 	})
 	t.Run("a new challenge retires the previous one", func(t *testing.T) {
@@ -234,7 +241,7 @@ func TestRequestSignIn(t *testing.T) {
 		_, herr := svc.RequestSignIn(ctx, &request.SignInReq{Identifier: "anu@example.com", IsEmail: true})
 		require.Nil(t, herr)
 	})
-	t.Run("mail failure looks like success (decoy)", func(t *testing.T) {
+	t.Run("mail failure is an error, so the app doesn't wait for a code that never comes", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		var saved dao.OTPChallenge
 		svc, m := createAuthService(ctrl, func(m *authMocks) {
@@ -243,9 +250,8 @@ func TestRequestSignIn(t *testing.T) {
 		})
 		m.mailer.Err = errors.New("smtp down")
 		resp, herr := svc.RequestSignIn(ctx, &request.SignInReq{Identifier: "anu@example.com", IsEmail: true})
-		require.Nil(t, herr)
-		require.NotEmpty(t, resp.ChallengeID)
-		require.NotEqual(t, saved.ChallengeID, resp.ChallengeID)
+		require.Nil(t, resp)
+		requireStatus(t, herr, 500, "internal")
 	})
 }
 
@@ -619,9 +625,8 @@ func TestRequestSignInLogsPhoneMissWithoutTheNumber(t *testing.T) {
 		var out bytes.Buffer
 		cfg := &config.Store{AccessSecret: testSecret, Issuer: "unit", OTPResendAfter: 30 * time.Second}
 		svc := NewAuthService(logger.NewWithWriter(&out, "info"), cfg, m.users, m.memberships, m.accounts, m.otps, m.sessions, m.mailer, m.provision, m.google, m.clock)
-		resp, herr := svc.RequestSignIn(ctx, req)
-		require.Nil(t, herr)
-		require.Equal(t, "sent", resp.Status)
+		_, herr := svc.RequestSignIn(ctx, req)
+		requireStatus(t, herr, 404, "account_not_found")
 		require.Empty(t, m.mailer.Snapshot())
 		return out.String()
 	}
@@ -637,12 +642,7 @@ func TestRequestSignInLogsPhoneMissWithoutTheNumber(t *testing.T) {
 			m.users.EXPECT().ByEmail(gomock.Any(), "nobody@example.com").Return(nil, apperrors.ErrRepoNotFound)
 		})
 		require.NotContains(t, logs, "no account")
-	})
-	t.Run("rate-limited decoy isn't counted as a miss", func(t *testing.T) {
-		logs := run(t, &request.SignInReq{Identifier: "decoy|abc"}, func(m *authMocks) {
-			m.users.EXPECT().ByPhone(gomock.Any(), "decoy|abc").Return(nil, apperrors.ErrRepoNotFound)
-		})
-		require.NotContains(t, logs, "no account")
+		require.NotContains(t, logs, "nobody")
 	})
 }
 

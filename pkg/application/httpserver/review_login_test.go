@@ -61,13 +61,11 @@ func TestReviewLoginLeavesOtherAccountsAlone(t *testing.T) {
 	st, _ = e.do("POST", "/v1/auth/otp/verify", "", map[string]any{"challengeId": ch["challengeId"], "code": reviewCode})
 	require.Equal(t, 401, st, "the review code never works for another account")
 
-	// Before the review account exists, signing in with its email gets the usual decoy and sends nothing.
+	// Before the review account exists, signing in with its email is the usual 404 and sends nothing.
 	e.mail.Messages = nil
-	st, ch = e.do("POST", "/v1/auth/signin/request", "", map[string]any{"identifier": reviewEmail})
-	require.Equal(t, 202, st)
+	st, _ = e.do("POST", "/v1/auth/signin/request", "", map[string]any{"identifier": reviewEmail})
+	require.Equal(t, 404, st)
 	require.Empty(t, e.mail.Messages)
-	st, _ = e.do("POST", "/v1/auth/otp/verify", "", map[string]any{"challengeId": ch["challengeId"], "code": reviewCode})
-	require.Equal(t, 401, st)
 }
 
 func TestReviewLoginIsOffByDefault(t *testing.T) {

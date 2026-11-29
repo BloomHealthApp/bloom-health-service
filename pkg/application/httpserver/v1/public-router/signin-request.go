@@ -4,15 +4,15 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 
 	"github.com/BloomHealthApp/bloom-health-service/pkg/di"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/dto/request"
+	apperrors "github.com/BloomHealthApp/bloom-health-service/pkg/errors"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/utils"
 )
 
-// HandleSignInRequest is POST /v1/auth/signin/request. It answers 202 with a challengeId for every
-// well-formed identifier so account existence is never revealed.
+// HandleSignInRequest is POST /v1/auth/signin/request. It answers 202 with a challengeId and the masked email the
+// code went to, or 404 account_not_found when no account uses the email or phone.
 func HandleSignInRequest(c *gin.Context) {
 	ctx := c.Request.Context()
 	var req request.SignInReq
@@ -30,8 +30,8 @@ func HandleSignInRequest(c *gin.Context) {
 	}
 	svc := di.AppLogic.GetAuthService()
 	if !di.AppLogic.GetRateLimiters().Email.Allow("signin|" + req.Identifier) {
-		// Over the per-identifier limit: same 202 shape, nothing is sent (the id is a decoy).
-		req = request.SignInReq{Identifier: "decoy|" + uuid.NewString(), IsEmail: false}
+		utils.RespondError(c, apperrors.TooManyRequestsError("too many attempts, try again later", "60"))
+		return
 	}
 	resp, herr := svc.RequestSignIn(ctx, &req)
 	if herr != nil {

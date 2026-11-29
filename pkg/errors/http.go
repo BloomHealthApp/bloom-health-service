@@ -19,6 +19,8 @@ const (
 	CodeInternal          = "internal"
 	// CodeAccountPendingDeletion: the account (or, for a viewer, the space owner's) is scheduled for deletion.
 	CodeAccountPendingDeletion = "account_pending_deletion"
+	// CodeAccountNotFound: sign-in found no account for the email or phone.
+	CodeAccountNotFound = "account_not_found"
 )
 
 // IHttpError is an error that knows how to render itself as an HTTP response.
@@ -100,6 +102,11 @@ func AccountPendingDeletionError(deleteAfter time.Time) IHttpError {
 // NotFoundError is a 404 error.
 func NotFoundError(message string) IHttpError {
 	return newErr(http.StatusNotFound, CodeNotFound, message)
+}
+
+// AccountNotFoundError is 404 account_not_found: sign-in found no account for the email or phone.
+func AccountNotFoundError(message string) IHttpError {
+	return newErr(http.StatusNotFound, CodeAccountNotFound, message)
 }
 
 // ConflictError is a 409 error; details usually carry {"server": <current record>}.

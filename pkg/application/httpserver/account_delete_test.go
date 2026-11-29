@@ -174,8 +174,9 @@ func TestOverdueAccountIsErasedAtSignInEvenBeforeThePurge(t *testing.T) {
 
 	e.clock.SetOffset(constants.AccountDeletionGrace + time.Minute)
 	e.mail.Messages = nil
-	st, _ = e.do("POST", "/v1/auth/signin/request", "", map[string]any{"identifier": "anu@example.com"})
-	require.Equal(t, 202, st, "the same answer as for an unknown account")
+	st, body := e.do("POST", "/v1/auth/signin/request", "", map[string]any{"identifier": "anu@example.com"})
+	require.Equal(t, 404, st, "the same answer as for an unknown account")
+	require.Equal(t, "account_not_found", body["error"].(map[string]any)["code"])
 	require.Empty(t, e.mail.Messages, "no code: the account no longer exists")
 	_, err := e.repos.Users.ByEmail(t.Context(), "anu@example.com")
 	require.ErrorIs(t, err, apperrors.ErrRepoNotFound)

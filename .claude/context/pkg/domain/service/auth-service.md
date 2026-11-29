@@ -4,7 +4,7 @@
 Passwordless sign-up and sign-in by emailed code or Google ID token, JWT access tokens, rotating refresh tokens, and resolving the actor on each request.
 
 ## Rules
-- `RequestSignIn` always returns a challenge. Unknown identifiers and internal failures return a random decoy id, and the failure is only logged.
+- `RequestSignIn` returns the challenge plus `maskedEmail` (`utils.MaskEmail`), also when the resend cooldown hands back the live challenge. No account (or one past its deletion grace period, which it erases) is `404 account_not_found`; a lookup or mail failure is a 500, so the app never waits for a code that wasn't sent.
 - A phone sign-in that finds no account logs `signin: no account for phone`, without the number. An email that finds none logs nothing.
 - A `phone_change` challenge is only consumed by `ConfirmPhoneChange`, for the user whose email it was mailed to. `VerifyOTP` never issues tokens for it.
 - Every `VerifyOTP` failure returns the same 401 `invalid or expired code`.
