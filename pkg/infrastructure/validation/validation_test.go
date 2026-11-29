@@ -113,3 +113,38 @@ func TestSettingsSundayRest(t *testing.T) {
 	_, err = Merge(entitytype.Settings, d, map[string]any{"sundayRest": "no"}, Context{})
 	require.Error(t, err)
 }
+
+func TestHabitWindow(t *testing.T) {
+	base := func(w any) map[string]any {
+		return map[string]any{"title": "Meditate", "trackingType": "boolean", "window": w}
+	}
+	d, err := Merge(entitytype.Habit, nil, base(map[string]any{"start": "06:00", "end": "09:30"}), Context{})
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{"start": "06:00", "end": "09:30"}, d["window"])
+
+	d, err = Merge(entitytype.Habit, nil, map[string]any{"title": "Meditate", "trackingType": "boolean"}, Context{})
+	require.NoError(t, err)
+	require.Nil(t, d["window"], "absent means no window")
+
+	kept, err := Merge(entitytype.Habit, map[string]any{"title": "Meditate", "trackingType": "boolean", "window": map[string]any{"start": "06:00", "end": "09:00"}}, map[string]any{"title": "Meditate daily"}, Context{})
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{"start": "06:00", "end": "09:00"}, kept["window"], "an edit that omits it keeps the stored window")
+
+	cleared, err := Merge(entitytype.Habit, kept, map[string]any{"window": nil}, Context{})
+	require.NoError(t, err)
+	require.Nil(t, cleared["window"])
+
+	for name, w := range map[string]any{
+		"not an object":   "06:00-09:00",
+		"bad time":        map[string]any{"start": "6:00", "end": "09:00"},
+		"out of range":    map[string]any{"start": "06:00", "end": "24:00"},
+		"end before":      map[string]any{"start": "09:00", "end": "06:00"},
+		"zero length":     map[string]any{"start": "09:00", "end": "09:00"},
+		"missing end":     map[string]any{"start": "09:00"},
+		"unknown field":   map[string]any{"start": "06:00", "end": "09:00", "days": []any{}},
+		"non-string time": map[string]any{"start": 600.0, "end": "09:00"},
+	} {
+		_, err := Merge(entitytype.Habit, nil, base(w), Context{})
+		require.Error(t, err, name)
+	}
+}

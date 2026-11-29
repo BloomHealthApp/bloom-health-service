@@ -58,7 +58,7 @@ func set(v ...string) map[string]bool {
 
 var allowed = map[string]map[string]bool{
 	entitytype.Habit: set("title", "icon", "category", "trackingType", "target", "targetMax", "targetComparison",
-		"unit", "schedule", "reminder", "isActive", "sortOrder", "isDefault"),
+		"unit", "schedule", "reminder", "window", "isActive", "sortOrder", "isDefault"),
 	entitytype.DailyLog: set("habitId", "localDate", "value", "status", "note", "source"),
 	entitytype.Workout:  set("type", "startedAt", "endedAt", "durationSeconds", "pausedSeconds", "notes", "localDate"),
 	entitytype.Settings: set("dailyThreshold", "restDays", "restDayMode", "reminders", "stepGoal", "sundayRest"),
@@ -286,6 +286,20 @@ func validateHabit(m map[string]any, create bool) error {
 	} else {
 		m["reminder"] = nil
 	}
+	// window: an optional same-day range; the app only allows logging inside it (enforced on the device)
+	if w := m["window"]; w != nil {
+		wm, ok := w.(map[string]any)
+		if !ok {
+			return bad("window must be an object or null")
+		}
+		clean, err := cleanWindow(wm)
+		if err != nil {
+			return err
+		}
+		m["window"] = clean
+	} else {
+		m["window"] = nil
+	}
 	if err := boolean(m, "isActive", true); err != nil {
 		return err
 	}
@@ -308,6 +322,24 @@ func orDefault(v, d any) any {
 		return d
 	}
 	return v
+}
+
+// cleanWindow checks a habit's {start, end} window: both HH:mm, start before end, nothing else.
+func cleanWindow(wm map[string]any) (map[string]any, error) {
+	for k := range wm {
+		if k != "start" && k != "end" {
+			return nil, bad("unknown field window.%s", k)
+		}
+	}
+	start, ok1 := wm["start"].(string)
+	end, ok2 := wm["end"].(string)
+	if !ok1 || !ok2 || !timeRe.MatchString(start) || !timeRe.MatchString(end) {
+		return nil, bad("window.start and window.end must be HH:mm")
+	}
+	if start >= end {
+		return nil, bad("window.end must be after window.start (same day)")
+	}
+	return map[string]any{"start": start, "end": end}, nil
 }
 
 func cleanReminder(rm map[string]any, withKey bool) (map[string]any, error) {

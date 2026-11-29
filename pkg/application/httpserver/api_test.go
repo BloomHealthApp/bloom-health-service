@@ -387,6 +387,22 @@ func TestHabitCRUDAndOptimisticVersion(t *testing.T) {
 	require.Equal(t, true, restored["isActive"])
 }
 
+func TestHabitTimeWindowRoundTrip(t *testing.T) {
+	e := setup(t)
+	anu, _ := e.login("anu@example.com")
+	st, h := e.do("POST", "/v1/habits", anu, map[string]any{"title": "Meditate", "trackingType": "boolean", "window": map[string]any{"start": "06:00", "end": "09:00"}})
+	require.Equal(t, 201, st, h)
+	require.Equal(t, map[string]any{"start": "06:00", "end": "09:00"}, h["window"])
+
+	st, h2 := e.do("PATCH", "/v1/habits/"+h["id"].(string), anu, map[string]any{"version": 1, "window": nil})
+	require.Equal(t, 200, st)
+	require.Nil(t, h2["window"])
+
+	st, bad := e.do("POST", "/v1/habits", anu, map[string]any{"title": "Late", "trackingType": "boolean", "window": map[string]any{"start": "22:00", "end": "01:00"}})
+	require.Equal(t, 400, st, "windows never cross midnight")
+	require.Equal(t, "validation_failed", bad["error"].(map[string]any)["code"])
+}
+
 func TestDailyLogLifecycle(t *testing.T) {
 	e := setup(t)
 	anu, _ := e.login("anu@example.com")
