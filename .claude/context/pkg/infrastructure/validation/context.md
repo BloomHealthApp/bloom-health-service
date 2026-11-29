@@ -6,6 +6,8 @@ Strict allowlist validation for entities: habit, dailyLog, workout, settings, pe
 ## Rules
 Field rules live here. Period rules that need sibling rows live in `syncService.checkPeriodRules`.
 
+Habit `window` is null or exactly `{start, end}`, both `HH:mm` with start before end (same day, so no midnight-crossing windows); an edit that omits it keeps the stored one (`cleanWindow`).
+
 Daily log `source` is `manual` or `device`. `Merge` sets `manual` when the payload omits it, unlike other fields, which keep their stored value.
 
 ## Why
