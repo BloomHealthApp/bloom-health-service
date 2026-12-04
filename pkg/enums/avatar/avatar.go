@@ -1,10 +1,10 @@
-// Package avatar enumerates the allowed profile avatar ids (bubu-01 ... bubu-15).
+// Package avatar enumerates the allowed profile avatar ids (bubu-01 ... bubu-30).
 package avatar
 
 import "fmt"
 
 // Count is the number of available avatars.
-const Count = 15
+const Count = 30
 
 // All returns every allowed avatar id in order.
 func All() []string {
