@@ -101,6 +101,9 @@ func TestLocalDateTimezoneBoundary(t *testing.T) {
 func TestMilestones(t *testing.T) {
 	require.Equal(t, []int{3, 7}, MilestonesReached(10))
 	require.Equal(t, []int{}, MilestonesReached(2))
+	require.Equal(t, []int{3, 7, 14, 30, 60, 100}, MilestonesReached(179))
+	// The app's MILESTONES (src/lib/scoring.ts) must list the same days: each one earns a gem badge there.
+	require.Equal(t, []int{3, 7, 14, 30, 60, 100, 180, 365}, MilestonesReached(400))
 }
 
 func TestHeatLevel(t *testing.T) {
