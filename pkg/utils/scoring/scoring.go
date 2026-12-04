@@ -13,7 +13,7 @@ const (
 	Partial    = "partial"
 )
 
-var Milestones = []int{3, 7, 14, 30, 100}
+var Milestones = []int{3, 7, 14, 30, 60, 100, 180, 365}
 
 type Habit struct {
 	ID           string

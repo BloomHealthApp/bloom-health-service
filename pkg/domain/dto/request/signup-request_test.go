@@ -32,14 +32,14 @@ func TestSignUpValidateAndNormalize(t *testing.T) {
 
 func TestSignUpReqAvatarValidate(t *testing.T) {
 	str := func(s string) *string { return &s }
-	for _, a := range []*string{nil, str("bubu-01"), str("bubu-15")} {
+	for _, a := range []*string{nil, str("bubu-01"), str("bubu-30")} {
 		r := SignUpReq{Name: "Riya", Phone: "9876543210", Email: "r@example.com", Avatar: a}
 		require.Nil(t, r.Validate())
 	}
-	for _, a := range []*string{str(""), str("bubu-16"), str("evil"), str(strings.Repeat("a", 300))} {
+	for _, a := range []*string{str(""), str("bubu-31"), str("evil"), str(strings.Repeat("a", 300))} {
 		r := SignUpReq{Name: "Riya", Phone: "9876543210", Email: "r@example.com", Avatar: a}
 		herr := r.Validate()
 		require.NotNil(t, herr, *a)
-		require.Contains(t, herr.Error(), "avatar must be null or one of bubu-01 to bubu-15")
+		require.Contains(t, herr.Error(), "avatar must be null or one of bubu-01 to bubu-30")
 	}
 }
