@@ -7,6 +7,8 @@ type PublicProfileResponse struct {
 	DisplayName string               `json:"displayName"`
 	Avatar      *string              `json:"avatar"`
 	Stats       *PublicStatsResponse `json:"stats,omitempty"`
+	// Friends is how many friends they have, for friends and oneself only (like Stats), including viewers.
+	Friends *int `json:"friends,omitempty"`
 }
 
 // PublicStatsResponse is shown to friends and to the user themself; absent for accounts without a space of their own.

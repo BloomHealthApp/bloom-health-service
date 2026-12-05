@@ -107,7 +107,7 @@ Online only: these endpoints do not go through sync. Any role may chat; every se
 
 ## Friends (private, link only)
 Online only, like Chat. Any role. You can only send someone a friend request through their **profile link**; there is no search or lookup by email, phone or id for people who aren't friends. An accepted request makes both users friends (mutual). Other users are only ever returned as a `PublicProfile`.
-`PublicProfile`: `{id, displayName, avatar (string|null), stats?: {currentStreak, longestStreak, habits}}`. `stats` is present only for friends and for your own profile, and absent for an account with no space of its own (a viewer). It never includes days, rest days or anything about periods.
+`PublicProfile`: `{id, displayName, avatar (string|null), stats?: {currentStreak, longestStreak, habits}, friends?: int}`. `stats` is present only for friends and for your own profile, and absent for an account with no space of its own (a viewer). `friends` (how many accepted friends they have) is present for friends and your own profile, viewers included, and absent otherwise. Neither includes days, rest days or anything about periods.
 `Connection`: `{id, profile: PublicProfile (no stats), since (RFC3339: when sent, or for friends when accepted)}`.
 - `GET /me/profile-link` → `{code, url}`. The code (12 characters, base62, random) is created on first use; `url` is `<public base>/u/{code}`.
 - `POST /me/profile-link/reset` → `{code, url}` with a new code. Links shared before stop working.

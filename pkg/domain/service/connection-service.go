@@ -179,7 +179,8 @@ func relationOf(me string, c *dao.Connection) (string, *string) {
 	}
 }
 
-// profileFor renders target as the caller may see it: stats only for friends and for the caller's own profile.
+// profileFor renders target as the caller may see it: stats and the friends count only for friends and for the
+// caller's own profile.
 func (s *connectionService) profileFor(ctx context.Context, target *dao.User, withStats bool) (response.PublicProfileResponse, apperrors.IHttpError) {
 	if !withStats {
 		return helpers.PublicProfileResponse(target, nil), nil
@@ -188,7 +189,13 @@ func (s *connectionService) profileFor(ctx context.Context, target *dao.User, wi
 	if err != nil {
 		return response.PublicProfileResponse{}, internalErr(s.log, ctx, "profile stats failed", err)
 	}
-	return helpers.PublicProfileResponse(target, st), nil
+	friends, err := s.connections.CountFriends(ctx, target.ID)
+	if err != nil {
+		return response.PublicProfileResponse{}, internalErr(s.log, ctx, "friend count failed", err)
+	}
+	p := helpers.PublicProfileResponse(target, st)
+	p.Friends = &friends
+	return p, nil
 }
 
 func (s *connectionService) byLinkResponse(ctx context.Context, me string, target *dao.User, c *dao.Connection) (*response.ProfileByLinkResponse, apperrors.IHttpError) {

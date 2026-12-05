@@ -24,6 +24,8 @@ type IConnectionRepo interface {
 	ByPair(ctx context.Context, a, b string) (*dao.Connection, error)
 	// ListForUser returns the pending and accepted connections involving userID, newest first, at most limit.
 	ListForUser(ctx context.Context, userID string, limit int) ([]dao.Connection, error)
+	// CountFriends returns how many accepted connections involve userID.
+	CountFriends(ctx context.Context, userID string) (int, error)
 	// Accept marks the pending request id addressed to addresseeID as accepted.
 	Accept(ctx context.Context, id, addresseeID string, at time.Time) error
 	// Decline turns the pending request id addressed to addresseeID into a cooldown marker that expires at until.
@@ -81,6 +83,11 @@ func (r *connectionRepo) ListForUser(ctx context.Context, userID string, limit i
 	}
 	out := []dao.Connection{}
 	return out, cur.All(ctx, &out)
+}
+
+func (r *connectionRepo) CountFriends(ctx context.Context, userID string) (int, error) {
+	n, err := r.coll().CountDocuments(ctx, append(involving(userID), bson.E{Key: "status", Value: dao.ConnectionAccepted}))
+	return int(n), err
 }
 
 func (r *connectionRepo) pendingTo(id, addresseeID string) bson.D {

@@ -82,7 +82,8 @@ func TestFriendsFlowThroughAProfileLink(t *testing.T) {
 	require.Len(t, list(otherList, "friends"), 1, "friendship is mutual")
 	st, prof := e.do("GET", "/v1/profiles/"+anuID, other, nil)
 	require.Equal(t, 200, st, prof)
-	require.Equal(t, []string{"avatar", "displayName", "id", "stats"}, keys(prof))
+	require.Equal(t, []string{"avatar", "displayName", "friends", "id", "stats"}, keys(prof))
+	require.Equal(t, float64(1), prof["friends"], "anu's only friend is other")
 	require.Equal(t, []string{"currentStreak", "habits", "longestStreak"}, keys(prof["stats"].(map[string]any)))
 	require.Greater(t, prof["stats"].(map[string]any)["habits"].(float64), float64(0))
 
