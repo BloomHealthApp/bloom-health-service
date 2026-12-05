@@ -82,6 +82,18 @@ func (r *connectionRepo) ListForUser(_ context.Context, userID string, limit int
 	return out, nil
 }
 
+func (r *connectionRepo) CountFriends(_ context.Context, userID string) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, c := range r.conns {
+		if c.Involves(userID) && c.Status == dao.ConnectionAccepted {
+			n++
+		}
+	}
+	return n, nil
+}
+
 func (r *connectionRepo) respond(id, addresseeID string, apply func(c *dao.Connection)) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

@@ -56,11 +56,13 @@ func TestSendRequestAcceptsWhenTheyAlreadyAsked(t *testing.T) {
 		m.conns.EXPECT().ByPair(gomock.Any(), "u1", "u2").Return(&dao.Connection{ID: "c1", RequesterID: "u2", AddresseeID: "u1", Status: dao.ConnectionPending}, nil)
 		m.conns.EXPECT().Accept(gomock.Any(), "c1", "u1", gomock.Any()).Return(nil)
 		m.stats.EXPECT().ProfileStats(gomock.Any(), "u2").Return(&bo.ProfileStats{CurrentStreak: 3, LongestStreak: 9, Habits: 5}, nil)
+		m.conns.EXPECT().CountFriends(gomock.Any(), "u2").Return(4, nil)
 	})
 	resp, herr := svc.SendRequest(context.Background(), actorWithRole(userrole.Owner), &request.SendConnectionReq{Code: theirCode})
 	require.Nil(t, herr)
 	require.Equal(t, friendrelation.Friends, resp.Relation)
 	require.Equal(t, 3, resp.Profile.Stats.CurrentStreak)
+	require.Equal(t, 4, *resp.Profile.Friends)
 }
 
 func TestSendRequestWaitsOutADecline(t *testing.T) {
@@ -87,6 +89,7 @@ func TestProfileByLinkHidesStatsUntilFriends(t *testing.T) {
 	require.Nil(t, herr)
 	require.Equal(t, friendrelation.None, resp.Relation)
 	require.Nil(t, resp.Profile.Stats, "no stats before the request is accepted")
+	require.Nil(t, resp.Profile.Friends, "no friends count before the request is accepted")
 }
 
 func TestProfileIsOnlyForFriends(t *testing.T) {
