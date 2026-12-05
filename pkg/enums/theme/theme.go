@@ -8,11 +8,13 @@ const (
 	LavenderDream = "lavenderDream"
 	SunsetEmber   = "sunsetEmber"
 	GraphiteGrey  = "graphiteGrey"
+	Maroon        = "maroon"
+	PeacockTeal   = "peacockTeal"
 	MintPeach     = "mintPeach"
 )
 
 func Values() []string {
-	return []string{ForestTrail, MidnightNavy, CottonCandy, LavenderDream, SunsetEmber, GraphiteGrey, MintPeach}
+	return []string{ForestTrail, MidnightNavy, CottonCandy, LavenderDream, SunsetEmber, GraphiteGrey, Maroon, PeacockTeal, MintPeach}
 }
 
 func Valid(s string) bool {
