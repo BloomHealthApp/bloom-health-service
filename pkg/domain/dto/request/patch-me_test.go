@@ -19,6 +19,8 @@ func TestPatchMeValidate(t *testing.T) {
 		`{"theme":"sunsetEmber"}`:  "",
 		`{"theme":"graphiteGrey"}`: "",
 		`{"theme":"mintPeach"}`:    "",
+		`{"theme":"maroon"}`:       "",
+		`{"theme":"peacockTeal"}`:  "",
 		`{"theme":"neon"}`:         "invalid theme",
 		`{"timezone":"Mars/Base"}`: "timezone must be a valid IANA zone",
 		`{"timezone":"Local"}`:     "timezone must be a valid IANA zone",
