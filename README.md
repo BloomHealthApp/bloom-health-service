@@ -33,7 +33,7 @@ Sign up: `POST /v1/auth/signup/request {"name":"Anu","phone":"98765 43210","emai
 Sign in: `POST /v1/auth/signin/request {"identifier":"anu@example.com"}` (email **or** phone; the code is mailed to the email on the account) → same `otp/verify`. There are no passwords.
 
 ## Configuration
-`ACTIVE_ENV` (`DEV` default, `STAG`, `PROD`) selects `assets/<env>-config.json` (embedded in the binary). Environment variables override file values (`PORT`, `STORE`, `MONGODB_DB`, `AUTH_ISSUER`, `MAILER`, `SMTP_PORT`, `MAIL_FROM`, `TRUST_PROXY`, `CORS_ORIGINS`, `LOG_LEVEL`, `DEFAULT_TIMEZONE`, `DEFAULT_COUNTRY_CODE`). `DEFAULT_COUNTRY_CODE` (default `+91`) is prefixed to bare 10-digit phone numbers. Secrets are read **only** from the environment: `MONGODB_URI`, `ACCESS_TOKEN_SECRET` (>= 32 chars), `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS`, and the optional Play review login `REVIEW_LOGIN_EMAIL` + `REVIEW_LOGIN_CODE` (both or neither): sign-in for that one existing account accepts the fixed code instead of mailing one. `INTERNAL_API_SECRET` turns on `/internal/accounts/purge-deleted`, which bloom-health-task-worker calls daily to erase deleted accounts.
+`ACTIVE_ENV` (`DEV` default, `STAG`, `PROD`) selects `assets/<env>-config.json` (embedded in the binary). Environment variables override file values (`PORT`, `STORE`, `MONGODB_DB`, `AUTH_ISSUER`, `MAILER`, `SMTP_PORT`, `MAIL_FROM`, `TRUST_PROXY`, `TRUSTED_PROXY_HOPS`, `CORS_ORIGINS`, `LOG_LEVEL`, `DEFAULT_TIMEZONE`, `DEFAULT_COUNTRY_CODE`). `DEFAULT_COUNTRY_CODE` (default `+91`) is prefixed to bare 10-digit phone numbers. Secrets are read **only** from the environment: `MONGODB_URI`, `ACCESS_TOKEN_SECRET` (>= 32 chars), `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS`, and the optional Play review login `REVIEW_LOGIN_EMAIL` + `REVIEW_LOGIN_CODE` (both or neither): sign-in for that one existing account accepts the fixed code instead of mailing one. `INTERNAL_API_SECRET` turns on `/internal/accounts/purge-deleted`, which bloom-health-task-worker calls daily to erase deleted accounts.
 
 ## Commands
 `make build | run | wire | mock-service | mock-mongorepo | mock-drivers | mock-smtp | mock-all | test | test-coverage`.
@@ -48,7 +48,7 @@ The MongoDB repositories compile but are **not covered by automated tests** (no 
 - Indexes are created on startup (`EnsureIndexes`); `ddl/mongodb/indexes.js` documents the same set and can be run with `mongosh` to provision up front.
 - No multi-document transactions: writes use single-document compare-and-swap on `version`, so any Atlas tier works.
 - Store `MONGODB_URI`, `ACCESS_TOKEN_SECRET`, SMTP credentials in the host's secret manager. `.env` is git-ignored.
-- `Dockerfile` builds a distroless image (`ACTIVE_ENV=PROD` by default). Put it behind TLS and set `TRUST_PROXY=true` only if a trusted proxy sets `X-Forwarded-For`.
+- `Dockerfile` builds a distroless image (`ACTIVE_ENV=PROD` by default). Put it behind TLS and set `TRUSTED_PROXY_HOPS` to the number of trusted proxies that append to `X-Forwarded-For` (`TRUST_PROXY=true` alone means 1; 0 uses the TCP peer). Production on Cloud Run: `deploy/cloud-run/README.md`.
 - Mailer: `console` and `smtp` implemented; add a provider (e.g. an HTTP API) by implementing `smtp.IMailer`.
 
 ## Gender, period tracker and neutral days

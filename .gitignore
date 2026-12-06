@@ -7,3 +7,6 @@ coverage.out
 
 # local run logs
 .logs/
+
+# Cloud Run settings filled in from Vercel (deploy/cloud-run/README.md)
+deploy/cloud-run/env.yaml

@@ -15,6 +15,9 @@ Set in `ratelimit.NewSet`.
 | `Messages` | user id, `POST /v1/dm/:id/messages` (`LimitMessages`) | 1 per second | 20 |
 | `ProfilePage` | client IP, `GET /u/*` | 1 per second | 20 |
 
+## Client IP
+`ClientIP` (used by the `IP`, `Auth` and `ProfilePage` limiters) takes the `ProxyHops`-th `X-Forwarded-For` entry from the right, never the left-most, because the client can prepend entries. Vercel overwrites the header with the visitor's IP (1 hop). Cloud Run's front end appends the caller's address (1 hop direct, 2 behind the Vercel rewrite, which forwards the visitor's IP). Fewer entries than hops falls back to the left-most entry; an unparsable entry or `ProxyHops=0` uses the TCP peer. On Cloud Run the TCP peer is Google's front end, so `0` would put every user in one bucket.
+
 ## Why
 Per-email rate limits live in the handlers, not here, because they depend on the request body.
 

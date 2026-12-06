@@ -11,17 +11,28 @@ import (
 	"github.com/BloomHealthApp/bloom-health-service/pkg/utils"
 )
 
-// ClientIP returns the caller's address: the first X-Forwarded-For entry only when TRUST_PROXY is
-// enabled (a trusted proxy sets it), otherwise the TCP peer.
+// ClientIP returns the caller's address for rate limiting. With ProxyHops = n > 0 it is the n-th
+// X-Forwarded-For entry from the right: each trusted proxy appends the address it saw, so entries further
+// left can be set by the client. Vercel overwrites the header (1 hop). Cloud Run's front end appends to it
+// (1 hop when called directly, 2 behind the Vercel rewrite). Otherwise it is the TCP peer.
 func ClientIP(c *gin.Context) string {
-	if di.AppLogic.GetConfig().TrustProxy {
-		if xf := c.GetHeader("X-Forwarded-For"); xf != "" {
-			return strings.TrimSpace(strings.Split(xf, ",")[0])
+	return clientIP(c.GetHeader("X-Forwarded-For"), c.Request.RemoteAddr, di.AppLogic.GetConfig().ProxyHops)
+}
+
+func clientIP(xff, remoteAddr string, hops int) string {
+	if hops > 0 && xff != "" {
+		parts := strings.Split(xff, ",")
+		i := len(parts) - hops
+		if i < 0 {
+			i = 0 // fewer proxies than configured: the left-most entry is the one the first proxy appended
+		}
+		if ip := net.ParseIP(strings.TrimSpace(parts[i])); ip != nil {
+			return ip.String()
 		}
 	}
-	h, _, err := net.SplitHostPort(c.Request.RemoteAddr)
+	h, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
-		return c.Request.RemoteAddr
+		return remoteAddr
 	}
 	return h
 }

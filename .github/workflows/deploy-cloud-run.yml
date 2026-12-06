@@ -1,0 +1,66 @@
+name: deploy-cloud-run
+
+# Builds the image and rolls it out to Cloud Run on every push to main (or by hand).
+# Off until the repository variable CLOUD_RUN_DEPLOY is "true". Setup and the variables it reads: deploy/cloud-run/README.md.
+# It only swaps the image: env vars, secrets and scaling stay as set on the service.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-cloud-run
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.CLOUD_RUN_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    env:
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      SERVICE: bloom-health-service
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: go vet
+        run: go vet ./...
+      - name: go test -race
+        run: go test -race -count=1 ./...
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: build and push image
+        run: |
+          IMAGE="$REGION-docker.pkg.dev/$PROJECT/bloom/$SERVICE:${GITHUB_SHA::12}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+      - name: deploy
+        run: gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --project "$PROJECT" --quiet
+      - name: health check
+        run: |
+          URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" --format 'value(status.url)')
+          curl -fsS --retry 3 --retry-delay 5 --max-time 20 "$URL/health"
+          echo "URL=$URL" >> "$GITHUB_ENV"
+      - name: summary
+        if: always()
+        run: |
+          {
+            echo "### Cloud Run deploy"
+            echo "Commit: \`${GITHUB_SHA::12}\`"
+            echo "Image: \`${IMAGE:-not built}\`"
+            echo "URL: ${URL:-unknown}"
+          } >> "$GITHUB_STEP_SUMMARY"

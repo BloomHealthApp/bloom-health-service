@@ -96,3 +96,10 @@ func TestNewConfigReviewLogin(t *testing.T) {
 		assert.NotEmpty(t, cfg.ReviewLoginProblem, bad)
 	}
 }
+
+func TestProxyHops(t *testing.T) {
+	require.Equal(t, 0, proxyHops(0, false))
+	require.Equal(t, 1, proxyHops(0, true))
+	require.Equal(t, 2, proxyHops(2, false))
+	require.Equal(t, 2, proxyHops(2, true))
+}
