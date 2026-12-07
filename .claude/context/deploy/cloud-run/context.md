@@ -13,7 +13,7 @@ Production on Cloud Run, plus the Vercel project turned into a rewrite proxy so 
 ## Why
 - Vercel Hobby is non-commercial only, and hitting its limits pauses the account rather than billing it. Measured traffic in Dec 2026 was ≈ 300 invocations a day, about 1% of Hobby and of Cloud Run's free tier, so both cost $0. The move is about the terms and the cap, not the price.
 - Cloud Run rather than a VM: the free e2-micro is taken by the worker, and the worker VM is deliberately unreachable from the internet.
-- Same region as Atlas (assumed us-central1): Mumbai would make every database query cross India↔US, and asia-south1 has no Cloud Run domain mapping.
+- asia-south1 (Mumbai), the same region as Atlas Cluster0: every database query stays in the region, and users are in India. On Vercel the function ran in iad1, so every query crossed US↔India. asia-south1 has no Cloud Run domain mapping, so a custom domain needs Firebase Hosting or the Vercel proxy in front. The worker VM stays in us-central1 (the only Always Free regions); its polling latency to Atlas doesn't matter.
 
 ## Gotchas
 - None of this has run against real GCP yet. The workflow was checked only by reading it, not with `actionlint`.

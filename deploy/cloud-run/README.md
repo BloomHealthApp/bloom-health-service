@@ -5,19 +5,19 @@ Production moves from Vercel (Hobby) to **Cloud Run** in the worker's GCP projec
 - `https://bloom-health-service.vercel.app` stays up as a **rewrite proxy** (`deploy/vercel-proxy/vercel.json`), so installed builds, shared `/u/` links, `assetlinks.json` and the Play Store `/privacy` URL keep working.
 
 ```
-app ──▶ bloom-health-service.vercel.app (rewrite only) ──▶ Cloud Run (us-central1) ──▶ MongoDB Atlas ◀── worker VM
+app ──▶ bloom-health-service.vercel.app (rewrite only) ──▶ Cloud Run (asia-south1, Mumbai) ──▶ MongoDB Atlas (asia-south1) ◀── worker VM (us-central1)
 ```
 
 Every command below is run by you, with your own `gcloud` login. Nothing here is automated except the image rollout in `.github/workflows/deploy-cloud-run.yml`.
 
 ## 0. Before you start
-- **Atlas region:** Atlas → Cluster0 → Overview. Put Cloud Run in the same region; the steps assume **us-central1**. If it's elsewhere, change `REGION` here, `GCP_REGION`, and the host in `deploy/vercel-proxy/vercel.json` (Cloud Run URLs are `https://<service>-<project number>.<region>.run.app`).
+- **Region:** Cloud Run goes in the same region as Atlas Cluster0, **asia-south1 (Mumbai)**, checked Dec 2026. That puts the API next to both its database and its users; today the Vercel function in Washington DC crosses to Mumbai on every query. If Atlas ever moves, change `REGION` here, `GCP_REGION`, and the host in `deploy/vercel-proxy/vercel.json` (Cloud Run URLs are `https://<service>-<project number>.<region>.run.app`).
 - Install the gcloud CLI and log in: `gcloud auth login`.
 
 ```bash
 PROJECT=bloom-health-513513
 PROJECT_NUMBER=1034200663958
-REGION=us-central1
+REGION=asia-south1
 REPO=BloomHealthApp/bloom-health-service
 RUN_SA=bloom-service-run@$PROJECT.iam.gserviceaccount.com
 DEPLOY_SA=bloom-service-deploy@$PROJECT.iam.gserviceaccount.com
@@ -112,7 +112,7 @@ The proxy has no functions, so Vercel only counts edge requests and transfer. Re
 
 ## 8. After the cutover
 - `bloom-health-task-worker`: point `accountPurge.serviceBaseUrl` at the run.app URL (or leave it on the proxy).
-- New app builds can call Cloud Run directly (`EXPO_PUBLIC_API_BASE_URL`). Keep the Vercel proxy while any tester runs an older build, and keep it longer for already shared `/u/` links. Better long term: a domain you own (`api.<domain>`, Cloud Run domain mapping in us-central1), added as a second host in the app's intent filter. Once no traffic comes through Vercel, set `TRUSTED_PROXY_HOPS` to 1.
+- New app builds can call Cloud Run directly (`EXPO_PUBLIC_API_BASE_URL`). Keep the Vercel proxy while any tester runs an older build, and keep it longer for already shared `/u/` links. Better long term: a domain you own (`api.<domain>`), added as a second host in the app's intent filter. Cloud Run domain mapping isn't available in asia-south1, so put Firebase Hosting (rewrite to the service) or the Vercel proxy in front of it. Once no traffic comes through Vercel, set `TRUSTED_PROXY_HOPS` to 1.
 - Atlas still allows `0.0.0.0/0`, as on Vercel. A fixed egress IP (Direct VPC egress + Cloud NAT + static IP) would let you drop it, at about $5+ a month.
 
 ## Client IP and rate limits
