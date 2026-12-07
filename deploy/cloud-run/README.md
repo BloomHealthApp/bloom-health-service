@@ -56,23 +56,21 @@ gcloud iam service-accounts add-iam-policy-binding $DEPLOY_SA --role=roles/iam.w
   --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$REPO"
 ```
 
-## 4. Secrets
-Get the current values from Vercel (Project → Settings → Environment Variables → Production), or with `vercel env pull --environment=production .env.vercel` in a folder outside the repo. Delete that file when you're done.
-
-Create each secret and paste its value when asked (end with Enter, then Ctrl-D):
+## 4. Secrets and settings
+Create the empty secrets, readable only by the runtime account:
 ```bash
-for s in svc-mongodb-uri svc-access-token-secret svc-smtp-user svc-smtp-pass svc-internal-api-secret; do
-  gcloud secrets create $s --replication-policy=automatic
-  echo "value for $s:"; gcloud secrets versions add $s --data-file=-
+for s in svc-mongodb-uri svc-access-token-secret svc-smtp-user svc-smtp-pass svc-internal-api-secret svc-review-login-code; do
+  gcloud secrets create $s --replication-policy=user-managed --locations=$REGION
   gcloud secrets add-iam-policy-binding $s --member=serviceAccount:$RUN_SA --role=roles/secretmanager.secretAccessor
 done
 ```
-If Vercel has `REVIEW_LOGIN_CODE` or `EXPO_ACCESS_TOKEN`, create `svc-review-login-code` or `svc-expo-access-token` the same way and add them to `--set-secrets` below. Six secret versions are free; each one after that is $0.06 a month.
-
-## 5. Settings and first deploy
+Then fill them from Vercel's Production environment, logged in to both `vercel` and `gcloud`, from the repository root:
 ```bash
-cp deploy/cloud-run/env.example.yaml deploy/cloud-run/env.yaml   # git-ignored; fill it in from Vercel
+python3 deploy/cloud-run/import-from-vercel.py
 ```
+It adds a version to each secret and writes the non-secret settings to `deploy/cloud-run/env.yaml` (git-ignored, mode 600). It prints names only, never values, and deletes the pulled file. Six secret versions are free; each one after that is $0.06 a month. If Vercel ever gets `EXPO_ACCESS_TOKEN`, add an `svc-expo-access-token` secret the same way.
+
+## 5. First deploy
 Create the service with Google's placeholder image, so every setting is in place before the real image arrives:
 ```bash
 gcloud run deploy bloom-health-service --region=$REGION \
@@ -80,7 +78,7 @@ gcloud run deploy bloom-health-service --region=$REGION \
   --service-account=$RUN_SA --allow-unauthenticated \
   --min-instances=0 --max-instances=3 --cpu=1 --memory=512Mi --cpu-boost --concurrency=80 --timeout=60 \
   --env-vars-file=deploy/cloud-run/env.yaml \
-  --set-secrets=MONGODB_URI=svc-mongodb-uri:latest,ACCESS_TOKEN_SECRET=svc-access-token-secret:latest,SMTP_USER=svc-smtp-user:latest,SMTP_PASS=svc-smtp-pass:latest,INTERNAL_API_SECRET=svc-internal-api-secret:latest
+  --set-secrets=MONGODB_URI=svc-mongodb-uri:latest,ACCESS_TOKEN_SECRET=svc-access-token-secret:latest,SMTP_USER=svc-smtp-user:latest,SMTP_PASS=svc-smtp-pass:latest,INTERNAL_API_SECRET=svc-internal-api-secret:latest,REVIEW_LOGIN_CODE=svc-review-login-code:latest
 ```
 Then turn on the workflow and roll out the real image:
 ```bash
