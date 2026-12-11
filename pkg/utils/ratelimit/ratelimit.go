@@ -60,6 +60,8 @@ type Set struct {
 	Messages *Keyed
 	// Cheers limits sending cheers per user, on top of the daily cap per friend counted in the database.
 	Cheers *Keyed
+	// Challenges limits challenge invites per user.
+	Challenges *Keyed
 }
 
 // NewSet builds the production limits.
@@ -72,5 +74,6 @@ func NewSet() *Set {
 		ProfilePage: NewKeyed(rate.Every(time.Second), 20),
 		Messages:    NewKeyed(rate.Every(time.Second), 20),
 		Cheers:      NewKeyed(rate.Every(3*time.Second), 10),
+		Challenges:  NewKeyed(rate.Every(30*time.Second), 10),
 	}
 }

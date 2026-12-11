@@ -64,10 +64,12 @@ func InitializeApp() (AppInterface, func(), error) {
 	iConnectionRepo := repositories.Connections
 	iDirectMessageRepo := repositories.DMs
 	iCheerRepo := repositories.Cheers
-	iConnectionService := service.NewConnectionService(iLogger, store, iUserRepo, iConnectionRepo, iDirectMessageRepo, iCheerRepo, iStatsService, clockClock)
+	iChallengeRepo := repositories.Challenges
+	iConnectionService := service.NewConnectionService(iLogger, store, iUserRepo, iConnectionRepo, iDirectMessageRepo, iCheerRepo, iChallengeRepo, iStatsService, clockClock)
 	iPushSender := drivers.NewExpoPushSender(store)
 	idmService := service.NewDMService(iLogger, iUserRepo, iConnectionRepo, iDirectMessageRepo, iPushSender, clockClock)
 	iCheerService := service.NewCheerService(iLogger, iUserRepo, iConnectionRepo, iCheerRepo, iPushSender, clockClock)
+	iChallengeService := service.NewChallengeService(iLogger, iUserRepo, iConnectionRepo, iChallengeRepo, iStatsService, iPushSender, clockClock)
 	diAppLogic := &appLogic{
 		logger:     iLogger,
 		config:     store,
@@ -88,6 +90,7 @@ func InitializeApp() (AppInterface, func(), error) {
 		connection: iConnectionService,
 		dm:         idmService,
 		cheer:      iCheerService,
+		challenge:  iChallengeService,
 	}
 	return diAppLogic, func() {
 		cleanup()
@@ -124,9 +127,11 @@ func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, m
 	iConnectionRepo := repos.Connections
 	iDirectMessageRepo := repos.DMs
 	iCheerRepo := repos.Cheers
-	iConnectionService := service.NewConnectionService(log, cfg, iUserRepo, iConnectionRepo, iDirectMessageRepo, iCheerRepo, iStatsService, clk)
+	iChallengeRepo := repos.Challenges
+	iConnectionService := service.NewConnectionService(log, cfg, iUserRepo, iConnectionRepo, iDirectMessageRepo, iCheerRepo, iChallengeRepo, iStatsService, clk)
 	idmService := service.NewDMService(log, iUserRepo, iConnectionRepo, iDirectMessageRepo, push, clk)
 	iCheerService := service.NewCheerService(log, iUserRepo, iConnectionRepo, iCheerRepo, push, clk)
+	iChallengeService := service.NewChallengeService(log, iUserRepo, iConnectionRepo, iChallengeRepo, iStatsService, push, clk)
 	diAppLogic := &appLogic{
 		logger:     log,
 		config:     cfg,
@@ -147,6 +152,7 @@ func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, m
 		connection: iConnectionService,
 		dm:         idmService,
 		cheer:      iCheerService,
+		challenge:  iChallengeService,
 	}
 	return diAppLogic, nil
 }
@@ -154,10 +160,10 @@ func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, m
 // container.go:
 
 // services are shared by the production and the test injector.
-var services = wire.NewSet(service.NewAuthService, service.NewUserService, service.NewHabitService, service.NewDailyLogService, service.NewWorkoutService, service.NewPeriodService, service.NewSettingsService, service.NewSyncService, service.NewStatsService, service.NewProvisionService, service.NewHealthService, service.NewChatService, service.NewConnectionService, service.NewDMService, service.NewCheerService)
+var services = wire.NewSet(service.NewAuthService, service.NewUserService, service.NewHabitService, service.NewDailyLogService, service.NewWorkoutService, service.NewPeriodService, service.NewSettingsService, service.NewSyncService, service.NewStatsService, service.NewProvisionService, service.NewHealthService, service.NewChatService, service.NewConnectionService, service.NewDMService, service.NewCheerService, service.NewChallengeService)
 
 var repositoryFields = wire.FieldsOf(new(*Repositories),
-	"Users", "Spaces", "Memberships", "Entities", "Ops", "OTPs", "Sessions", "ChatSessions", "ChatMessages", "Connections", "DMs", "Cheers", "Accounts",
+	"Users", "Spaces", "Memberships", "Entities", "Ops", "OTPs", "Sessions", "ChatSessions", "ChatMessages", "Connections", "DMs", "Cheers", "Challenges", "Accounts",
 	"Pinger")
 
 var app = wire.NewSet(ratelimit.NewSet, services,

@@ -62,6 +62,13 @@ const (
 	CheerRetention = 30 * 24 * time.Hour
 	// MaxCheersListed bounds GET /cheers.
 	MaxCheersListed = 50
+	// MaxOpenChallenges is how many pending or active challenges one user can be in at once.
+	MaxOpenChallenges = 3
+	// ChallengeEndedRetention is how long a finished, declined or cancelled challenge is kept; MongoDB's TTL removes
+	// it after that.
+	ChallengeEndedRetention = 30 * 24 * time.Hour
+	// MaxChallengesListed bounds GET /challenges.
+	MaxChallengesListed = 20
 )
 
 // Request header names understood by the generic-request-info middleware.
@@ -108,4 +115,5 @@ const (
 	CollDMThreads    = "dmThreads"
 	CollDMs          = "directMessages"
 	CollCheers       = "cheers"
+	CollChallenges   = "challenges"
 )

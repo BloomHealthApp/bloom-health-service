@@ -30,6 +30,13 @@ type IStatsService interface {
 	// ProfileActivity returns a year of daily heat levels and today's habits for the space userID owns, for friends.
 	// It is nil, with no error, when they own no space (a viewer).
 	ProfileActivity(ctx context.Context, userID string) (*bo.ProfileActivity, error)
+	// OwnsSpace reports whether userID owns a space (viewers don't).
+	OwnsSpace(ctx context.Context, userID string) (bool, error)
+	// ChallengeHabit is habitID when it is an active habit in the space userID owns, else nil (no error).
+	ChallengeHabit(ctx context.Context, userID, habitID string) (*bo.ChallengeHabit, error)
+	// HabitProgress lists the dates from..to (inclusive, never past userID's local today) on which userID completed
+	// habitID in the space they own. Only completion leaves here.
+	HabitProgress(ctx context.Context, userID, habitID, from, to string) (*bo.HabitProgress, error)
 }
 
 type statsService struct {
@@ -216,12 +223,7 @@ func (s *statsService) score(ctx context.Context, spaceID string) (*spaceScore, 
 		if byDate[d] == nil {
 			byDate[d] = map[string]scoring.Log{}
 		}
-		lg := scoring.Log{}
-		if v, ok := l.Data["value"].(float64); ok {
-			lg.Value = &v
-		}
-		lg.Status, _ = l.Data["status"].(string)
-		byDate[d][hid] = lg
+		byDate[d][hid] = logFromEntity(&l)
 		if d < earliest {
 			earliest = d
 		}
@@ -319,4 +321,85 @@ func appendUnique(xs []int, v int) []int {
 		}
 	}
 	return append(xs, v)
+}
+
+// logFromEntity is the scoring input of a daily log entity.
+func logFromEntity(l *dao.Entity) scoring.Log {
+	lg := scoring.Log{}
+	if v, ok := l.Data["value"].(float64); ok {
+		lg.Value = &v
+	}
+	lg.Status, _ = l.Data["status"].(string)
+	return lg
+}
+
+func (s *statsService) OwnsSpace(ctx context.Context, userID string) (bool, error) {
+	spaceID, err := s.ownedSpace(ctx, userID)
+	return spaceID != "", err
+}
+
+func (s *statsService) ChallengeHabit(ctx context.Context, userID, habitID string) (*bo.ChallengeHabit, error) {
+	spaceID, err := s.ownedSpace(ctx, userID)
+	if err != nil || spaceID == "" {
+		return nil, err
+	}
+	e, err := s.entities.Get(ctx, spaceID, entitytype.Habit, habitID)
+	if apperrors.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if e.DeletedAt != nil || !habitFromEntity(e).Active {
+		return nil, nil
+	}
+	title, _ := e.Data["title"].(string)
+	icon, _ := e.Data["icon"].(string)
+	return &bo.ChallengeHabit{ID: e.ID, Title: title, Icon: icon}, nil
+}
+
+func (s *statsService) HabitProgress(ctx context.Context, userID, habitID, from, to string) (*bo.HabitProgress, error) {
+	tz := "UTC"
+	u, err := s.users.ByID(ctx, userID)
+	if err != nil && !apperrors.IsNotFound(err) {
+		return nil, err
+	}
+	if u != nil && u.Timezone != "" {
+		tz = u.Timezone
+	}
+	out := &bo.HabitProgress{Today: scoring.LocalDate(s.clock.Now(), tz), DoneDates: []string{}}
+	if to > out.Today {
+		to = out.Today
+	}
+	if habitID == "" || from > to {
+		return out, nil
+	}
+	spaceID, err := s.ownedSpace(ctx, userID)
+	if err != nil || spaceID == "" {
+		return out, err
+	}
+	// A deleted or archived habit keeps the days already done; it just can't be ticked any more.
+	he, err := s.entities.Get(ctx, spaceID, entitytype.Habit, habitID)
+	if apperrors.IsNotFound(err) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	h := habitFromEntity(he)
+	logs, err := s.entities.List(ctx, spaceID, entitytype.DailyLog, mongorepo.EntityQuery{From: from, To: to})
+	if err != nil {
+		return nil, err
+	}
+	for i := range logs {
+		if hid, _ := logs[i].Data["habitId"].(string); hid != habitID {
+			continue
+		}
+		d, _ := logs[i].Data["localDate"].(string)
+		if d != "" && scoring.Status(h, logFromEntity(&logs[i])) == scoring.Complete {
+			out.DoneDates = append(out.DoneDates, d)
+		}
+	}
+	sort.Strings(out.DoneDates)
+	return out, nil
 }

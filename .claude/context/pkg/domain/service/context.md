@@ -26,11 +26,12 @@
 | `IStatsService` | [stats-service.md](stats-service.md) | entities, users, memberships |
 | `IHealthService` | [health-service.md](health-service.md) | `drivers.IPinger` |
 | `IChatService` | [chat-service.md](chat-service.md) | chat sessions, chat messages, `config.ChatConfig` |
-| `IConnectionService` | [connection-service.md](connection-service.md) | users, connections, DMs and cheers (unfriend deletes both), Stats, `config.PublicBaseURL` |
+| `IConnectionService` | [connection-service.md](connection-service.md) | users, connections, DMs, cheers and challenges (unfriend deletes all three), Stats, `config.PublicBaseURL` |
 | `IDMService` | [dm-service.md](dm-service.md) | users (incl. `pushTokens`), connections, DMs, `drivers.IPushSender` |
 | `ICheerService` | [cheer-service.md](cheer-service.md) | users (incl. `pushTokens`), connections, cheers, `drivers.IPushSender` |
+| `IChallengeService` | [challenge-service.md](challenge-service.md) | users (incl. `pushTokens`), connections, challenges, Stats (habit lookup and progress), `drivers.IPushSender` |
 
-Shared helpers: [entity-writer.md](entity-writer.md); `friend-helper.go` holds `acceptedFriend` (the friends-only gate for DMs and cheers), `pushToUser` (send to every device, drop tokens Expo reports gone, never fail the caller) and `utcDayStart` (daily caps).
+Shared helpers: [entity-writer.md](entity-writer.md); `friend-helper.go` holds `acceptedFriend` (the friends-only gate for DMs, cheers and challenges), `pushToUser` (send to every device, drop tokens Expo reports gone, never fail the caller) and `utcDayStart` (daily caps).
 
 ## Related
 `_shared/security-invariants.md`, `_shared/privacy-invariants.md`
