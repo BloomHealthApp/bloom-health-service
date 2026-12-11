@@ -62,6 +62,9 @@ func RegisterRoutes(v1 *gin.RouterGroup) {
 	authed.GET("/dm/:id/messages", HandleListDMs)
 	authed.POST("/dm/:id/read", HandleMarkDMRead)
 	authed.Group("", middleware.LimitMessages()).POST("/dm/:id/messages", HandleSendDM)
+	authed.GET("/cheers", HandleListCheers)
+	authed.POST("/cheers/read", HandleMarkCheersRead)
+	authed.Group("", middleware.LimitCheers()).POST("/friends/:id/cheers", HandleSendCheer)
 	authed.PUT("/me/push-token", HandleSavePushToken)
 	authed.DELETE("/me/push-token", HandleDeletePushToken)
 

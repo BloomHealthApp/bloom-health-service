@@ -71,3 +71,9 @@ d.users.createIndex({ "pushTokens.token": 1 }, { sparse: true });
 d.dmThreads.createIndex({ members: 1, "last.createdAt": -1 });
 d.directMessages.createIndex({ pairKey: 1, seq: 1 }, { unique: true });
 d.directMessages.createIndex({ senderId: 1, createdAt: 1 });
+
+// Cheers between friends: received list, daily cap per friend, unfriend cascade, 30-day TTL.
+d.cheers.createIndex({ to: 1, createdAt: -1 });
+d.cheers.createIndex({ from: 1, to: 1, createdAt: 1 });
+d.cheers.createIndex({ pairKey: 1 });
+d.cheers.createIndex({ createdAt: 1 }, { expireAfterSeconds: 2592000 });

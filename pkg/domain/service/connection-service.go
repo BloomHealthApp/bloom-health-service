@@ -56,13 +56,14 @@ type connectionService struct {
 	users       mongorepo.IUserRepo
 	connections mongorepo.IConnectionRepo
 	dms         mongorepo.IDirectMessageRepo
+	cheers      mongorepo.ICheerRepo
 	stats       IStatsService
 	clock       clock.Clock
 }
 
 func NewConnectionService(log logger.ILogger, cfg *config.Store, users mongorepo.IUserRepo, connections mongorepo.IConnectionRepo,
-	dms mongorepo.IDirectMessageRepo, stats IStatsService, clk clock.Clock) IConnectionService {
-	return &connectionService{log: log, cfg: cfg, users: users, connections: connections, dms: dms, stats: stats, clock: clk}
+	dms mongorepo.IDirectMessageRepo, cheers mongorepo.ICheerRepo, stats IStatsService, clk clock.Clock) IConnectionService {
+	return &connectionService{log: log, cfg: cfg, users: users, connections: connections, dms: dms, cheers: cheers, stats: stats, clock: clk}
 }
 
 const linkAlphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -378,10 +379,14 @@ func (s *connectionService) Remove(ctx context.Context, actor *bo.Actor, id stri
 	if !allowed {
 		return notFound
 	}
-	// Unfriending deletes the chat for both. It goes first, so a failure leaves them friends and a retry finishes it.
+	// Unfriending deletes the chat and cheers for both. They go first, so a failure leaves them friends and a retry
+	// finishes it.
 	if c.Status == dao.ConnectionAccepted {
 		if err := s.dms.DeletePair(ctx, c.PairKey); err != nil {
 			return internalErr(s.log, ctx, "chat delete failed", err)
+		}
+		if err := s.cheers.DeletePair(ctx, c.PairKey); err != nil {
+			return internalErr(s.log, ctx, "cheers delete failed", err)
 		}
 	}
 	if err := s.connections.Delete(ctx, id, me); apperrors.IsNotFound(err) {

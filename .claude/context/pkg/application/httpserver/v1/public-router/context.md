@@ -68,6 +68,9 @@ Access: public = no token; both = any member; owner = `RequireOwner`.
 | `GET /v1/dm/:id/messages` | both | DM | [dm-service.md](../../../../domain/service/dm-service.md) |
 | `POST /v1/dm/:id/messages` | both (per-user limit) | DM | [dm-service.md](../../../../domain/service/dm-service.md) |
 | `POST /v1/dm/:id/read` | both | DM | [dm-service.md](../../../../domain/service/dm-service.md) |
+| `POST /v1/friends/:id/cheers` | both (per-user limit) | Cheer | [cheer-service.md](../../../../domain/service/cheer-service.md) |
+| `GET /v1/cheers` | both | Cheer | [cheer-service.md](../../../../domain/service/cheer-service.md) |
+| `POST /v1/cheers/read` | both | Cheer | [cheer-service.md](../../../../domain/service/cheer-service.md) |
 | `PUT /v1/me/push-token`, `DELETE /v1/me/push-token` | both | DM | [dm-service.md](../../../../domain/service/dm-service.md) |
 | `POST /v1/sync/push` | owner | Sync | [sync.md](sync.md) |
 | `GET /v1/sync/pull` | both | Sync | [sync.md](sync.md) |

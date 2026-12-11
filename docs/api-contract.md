@@ -119,7 +119,7 @@ Online only, like Chat. Any role. You can only send someone a friend request thr
 - `GET /profiles/{userId}` → `PublicProfile` with stats, for a friend or yourself; `404` for anyone else.
 - `GET /profiles/{userId}/activity` → `{days: [{date, level}], todayHabits: [{title, icon, done}]}`, for a friend or yourself; `404` for anyone else. `days` covers the last 53 weeks in the owner's timezone and lists only days with progress (`level` 1-4, the app's heat buckets); every other day is 0. No rest-day flag, percentages or log values. Both lists are empty for an account without a space of its own.
 - Public (no token): `GET /u/{code}` is an HTML page with the first name and an initial only, "Open in Bloom" (`bloomhealth://u/{code}`) and "Get Bloom" buttons, `noindex`, rate limited per IP; an inactive link gets one generic `404` page. `GET /.well-known/assetlinks.json` lists the Android app for App Links.
-- Erasing an account removes its link code, requests and friendships, its chats with friends (both sides' messages) and its push tokens.
+- Erasing an account removes its link code, requests and friendships, its chats with friends (both sides' messages), the cheers it sent and received, and its push tokens.
 
 ## Messages (friends only)
 Online only. Any role. You can only message an accepted friend; for anyone else (stranger, pending request, deleted account, yourself, unknown id) every route answers the same `404 not_found`. Unfriending deletes the chat for both people.
@@ -129,6 +129,13 @@ Online only. Any role. You can only message an accepted friend; for anyone else 
 - `POST /dm/{userId}/messages` `{id (UUID chosen by the app), text (1-1000 chars, trimmed)}` → `201 DM`. Sending the same `id` again returns `200` with the saved message, so a retry after a lost reply never duplicates. An `id` used by someone else → `409`. `429 rate_limited` with `Retry-After` when sending too fast (per user) or after 500 messages per user per UTC day. Sending marks the chat read for the sender, and pushes "<first name> sent you a message" (never the text) to the friend's devices.
 - `POST /dm/{userId}/read` → `204`: marks the chat read up to now.
 - `PUT /me/push-token` `{token ("ExponentPushToken[...]"), platform ("android"|"ios")}` → `204`. A token belongs to one account; saving it moves it from any other. An account keeps its 10 newest devices. `DELETE /me/push-token` `{token}` → `204` (on sign-out). Push data is `{type: "dm", from: userId}` on Android channel `messages`.
+
+## Cheers (friends only)
+Online only. Any role. A cheer is a one-tap encouragement to a friend; it carries only its `kind`, never habits, logs or anything about health. Only accepted friends can cheer each other: for anyone else (stranger, pending request, deleted account, yourself, unknown id) sending answers `404 not_found`. Unfriending deletes the pair's cheers; cheers are kept for 30 days.
+`kind`: `"keepGoing" | "proud" | "highFive" | "nudge"` (a nudge asks the friend to check in today).
+- `POST /friends/{userId}/cheers` `{kind}` → `201 {id, kind, createdAt}`. Pushes a line naming the sender and the kind ("<first name> is proud of you 🌟", "<first name> is cheering you on to check in today 🌱", ...) to the friend's devices; push data is `{type: "cheer", from: userId}` on Android channel `messages`. `429 rate_limited` with `Retry-After` when sending too fast (per user) or after 5 cheers to the same friend per UTC day. Not idempotent: a retry sends another cheer.
+- `GET /cheers` → `{items: [{id, from: PublicProfile (no stats), kind, createdAt, read}], unreadCount}`: cheers you received from current friends in the last 30 days, newest first, at most 50. `unreadCount` counts the unread ones listed.
+- `POST /cheers/read` → `204`: marks every cheer you received as read.
 
 ## Health
 `GET /health` → `{status:"ok", time, version}` (no auth, no DB detail).
