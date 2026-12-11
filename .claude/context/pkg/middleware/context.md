@@ -13,6 +13,7 @@ Set in `ratelimit.NewSet`.
 | `Email` | email, phone or challenge, in auth handlers | 1 per 2 minutes | 3 |
 | `Friends` | user id, `GET /v1/profiles/by-link/*` and `POST /v1/connections` | 1 per 2 seconds | 20 |
 | `Messages` | user id, `POST /v1/dm/:id/messages` (`LimitMessages`) | 1 per second | 20 |
+| `Cheers` | user id, `POST /v1/friends/:id/cheers` (`LimitCheers`) | 1 per 3 seconds | 10 |
 | `ProfilePage` | client IP, `GET /u/*` | 1 per second | 20 |
 
 ## Why

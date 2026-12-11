@@ -56,6 +56,12 @@ const (
 	MaxPushTokensPerUser = 10
 	// MaxPushTokenChars bounds a stored Expo push token.
 	MaxPushTokenChars = 200
+	// CheerDailyCap is how many cheers one user can send one friend per UTC day.
+	CheerDailyCap = 5
+	// CheerRetention is how long a cheer is kept; MongoDB's TTL removes older ones.
+	CheerRetention = 30 * 24 * time.Hour
+	// MaxCheersListed bounds GET /cheers.
+	MaxCheersListed = 50
 )
 
 // Request header names understood by the generic-request-info middleware.
@@ -101,4 +107,5 @@ const (
 	CollConnections  = "connections"
 	CollDMThreads    = "dmThreads"
 	CollDMs          = "directMessages"
+	CollCheers       = "cheers"
 )

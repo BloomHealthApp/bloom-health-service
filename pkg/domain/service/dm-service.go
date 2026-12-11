@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/BloomHealthApp/bloom-health-service/pkg/constants"
@@ -52,30 +51,14 @@ var errNoChat = apperrors.NotFoundError("chat not found")
 
 // friend is friendID's account and the pair key when they are the caller's accepted friend, and errNoChat otherwise.
 func (s *dmService) friend(ctx context.Context, me, friendID string) (*dao.User, string, apperrors.IHttpError) {
-	if friendID == "" || friendID == me {
-		return nil, "", errNoChat
-	}
-	c, err := s.connections.ByPair(ctx, me, friendID)
-	if apperrors.IsNotFound(err) {
-		return nil, "", errNoChat
-	}
+	u, pairKey, ok, err := acceptedFriend(ctx, s.users, s.connections, me, friendID)
 	if err != nil {
-		return nil, "", internalErr(s.log, ctx, "dm: connection lookup failed", err)
+		return nil, "", internalErr(s.log, ctx, "dm: friend lookup failed", err)
 	}
-	if c.Status != dao.ConnectionAccepted {
+	if !ok {
 		return nil, "", errNoChat
 	}
-	u, err := s.users.ByID(ctx, friendID)
-	if apperrors.IsNotFound(err) {
-		return nil, "", errNoChat
-	}
-	if err != nil {
-		return nil, "", internalErr(s.log, ctx, "dm: user lookup failed", err)
-	}
-	if u.PendingDeletion() {
-		return nil, "", errNoChat
-	}
-	return u, c.PairKey, nil
+	return u, pairKey, nil
 }
 
 func dmResponse(m *dao.DirectMessage) response.DMResponse {
@@ -181,13 +164,12 @@ func (s *dmService) Messages(ctx context.Context, actor *bo.Actor, req *request.
 }
 
 func (s *dmService) checkDailyCap(ctx context.Context, me string, now time.Time) apperrors.IHttpError {
-	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	dayStart, retry := utcDayStart(now)
 	n, err := s.dms.CountSentSince(ctx, me, dayStart)
 	if err != nil {
 		return internalErr(s.log, ctx, "dm: daily count failed", err)
 	}
 	if n >= constants.DMDailyCap {
-		retry := int(dayStart.Add(24*time.Hour).Sub(now).Seconds()) + 1
 		return apperrors.TooManyRequestsError("daily message limit reached, try again tomorrow", strconv.Itoa(retry))
 	}
 	return nil
@@ -259,31 +241,7 @@ func (s *dmService) Send(ctx context.Context, actor *bo.Actor, req *request.Send
 // notify pushes "<name> sent you a message" to the friend's devices. It never includes the message text, which would
 // show on the lock screen, and a failure never fails the send.
 func (s *dmService) notify(ctx context.Context, from, to *dao.User) {
-	tokens := to.PushTokens
-	if len(tokens) == 0 {
-		return
-	}
-	name := "A friend"
-	if f := strings.Fields(from.DisplayName); len(f) > 0 {
-		name = f[0]
-	}
-	msgs := make([]drivers.PushMessage, 0, len(tokens))
-	for _, t := range tokens {
-		msgs = append(msgs, drivers.PushMessage{To: t.Token, Title: "Bloom", Body: name + " sent you a message",
-			Data: map[string]string{"type": "dm", "from": from.ID}, ChannelID: "messages", Sound: "default"})
-	}
-	pctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	res, err := s.push.Send(pctx, msgs)
-	if err != nil {
-		s.log.Warn(ctx, "dm: push failed", map[string]any{"err": err.Error()})
-		return
-	}
-	if len(res.Unregistered) > 0 {
-		if err := s.users.RemovePushTokens(ctx, res.Unregistered); err != nil {
-			s.log.Warn(ctx, "dm: stale token cleanup failed", map[string]any{"err": err.Error()})
-		}
-	}
+	pushToUser(ctx, s.log, s.users, s.push, to, firstName(from)+" sent you a message", map[string]string{"type": "dm", "from": from.ID})
 }
 
 func (s *dmService) MarkRead(ctx context.Context, actor *bo.Actor, friendID string) apperrors.IHttpError {

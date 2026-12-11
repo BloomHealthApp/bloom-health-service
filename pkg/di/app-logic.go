@@ -33,6 +33,7 @@ type AppInterface interface {
 	GetChatService() service.IChatService
 	GetConnectionService() service.IConnectionService
 	GetDMService() service.IDMService
+	GetCheerService() service.ICheerService
 }
 
 type appLogic struct {
@@ -54,6 +55,7 @@ type appLogic struct {
 	chat       service.IChatService
 	connection service.IConnectionService
 	dm         service.IDMService
+	cheer      service.ICheerService
 }
 
 func (a *appLogic) GetLogger() logger.ILogger                        { return a.logger }
@@ -74,3 +76,4 @@ func (a *appLogic) GetHealthService() service.IHealthService         { return a.
 func (a *appLogic) GetChatService() service.IChatService             { return a.chat }
 func (a *appLogic) GetConnectionService() service.IConnectionService { return a.connection }
 func (a *appLogic) GetDMService() service.IDMService                 { return a.dm }
+func (a *appLogic) GetCheerService() service.ICheerService           { return a.cheer }

@@ -121,6 +121,14 @@ func EnsureIndexes(ctx context.Context, db drivers.IMongoDB) error {
 		mongo.IndexModel{Keys: asc("senderId", "createdAt")}); err != nil {
 		return err
 	}
+	// Cheers expire after CheerRetention; the daily cap counts per sender and friend.
+	if err := idx(constants.CollCheers,
+		mongo.IndexModel{Keys: bson.D{{Key: "to", Value: 1}, {Key: "createdAt", Value: -1}}},
+		mongo.IndexModel{Keys: asc("from", "to", "createdAt")},
+		mongo.IndexModel{Keys: asc("pairKey")},
+		mongo.IndexModel{Keys: asc("createdAt"), Options: options.Index().SetExpireAfterSeconds(int32(constants.CheerRetention.Seconds()))}); err != nil {
+		return err
+	}
 	// The status/runAt/createdAt index serves bloom-health-task-worker's claim query.
 	if err := idx(constants.CollChatMessages,
 		mongo.IndexModel{Keys: asc("sessionId", "idx"), Options: options.Index().SetUnique(true)},
