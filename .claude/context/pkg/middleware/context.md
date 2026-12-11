@@ -14,6 +14,7 @@ Set in `ratelimit.NewSet`.
 | `Friends` | user id, `GET /v1/profiles/by-link/*` and `POST /v1/connections` | 1 per 2 seconds | 20 |
 | `Messages` | user id, `POST /v1/dm/:id/messages` (`LimitMessages`) | 1 per second | 20 |
 | `Cheers` | user id, `POST /v1/friends/:id/cheers` (`LimitCheers`) | 1 per 3 seconds | 10 |
+| `Challenges` | user id, `POST /v1/challenges` (`LimitChallenges`; rejected requests count too) | 1 per 30 seconds | 10 |
 | `ProfilePage` | client IP, `GET /u/*` | 1 per second | 20 |
 
 ## Why

@@ -73,6 +73,19 @@ func LimitCheers() gin.HandlerFunc {
 	}
 }
 
+// LimitChallenges limits challenge invites per user (after auth), so withdrawing and re-sending can't flood a
+// friend with pushes.
+func LimitChallenges() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		a := utils.GetActor(c.Request.Context())
+		if a == nil || !di.AppLogic.GetRateLimiters().Challenges.Allow(a.User.ID) {
+			utils.RespondError(c, apperrors.TooManyRequestsError("too many challenges, slow down", "30"))
+			return
+		}
+		c.Next()
+	}
+}
+
 // LimitFriends applies the per-user limit on profile-link lookups and friend requests. It runs after Authenticate.
 func LimitFriends() gin.HandlerFunc {
 	return func(c *gin.Context) {

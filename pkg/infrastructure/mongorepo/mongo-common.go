@@ -121,6 +121,14 @@ func EnsureIndexes(ctx context.Context, db drivers.IMongoDB) error {
 		mongo.IndexModel{Keys: asc("senderId", "createdAt")}); err != nil {
 		return err
 	}
+	// Challenges: a user's list and open count, the pair's pending invite and unfriend cascade, and a TTL on endedAt
+	// (open challenges have none, so they never expire).
+	if err := idx(constants.CollChallenges,
+		mongo.IndexModel{Keys: bson.D{{Key: "members.userId", Value: 1}, {Key: "createdAt", Value: -1}}},
+		mongo.IndexModel{Keys: asc("pairKey", "status")},
+		mongo.IndexModel{Keys: asc("endedAt"), Options: options.Index().SetExpireAfterSeconds(int32(constants.ChallengeEndedRetention.Seconds()))}); err != nil {
+		return err
+	}
 	// Cheers expire after CheerRetention; the daily cap counts per sender and friend.
 	if err := idx(constants.CollCheers,
 		mongo.IndexModel{Keys: bson.D{{Key: "to", Value: 1}, {Key: "createdAt", Value: -1}}},

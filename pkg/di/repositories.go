@@ -26,6 +26,7 @@ type Repositories struct {
 	Connections  mongorepo.IConnectionRepo
 	DMs          mongorepo.IDirectMessageRepo
 	Cheers       mongorepo.ICheerRepo
+	Challenges   mongorepo.IChallengeRepo
 	Accounts     mongorepo.IAccountRepo
 	Pinger       drivers.IPinger
 }
@@ -35,9 +36,9 @@ func NewMemoryRepositories() *Repositories {
 	r := &Repositories{Users: memory.NewUserRepo(), Spaces: memory.NewSpaceRepo(), Memberships: memory.NewMembershipRepo(),
 		Entities: memory.NewEntityRepo(), Ops: memory.NewOpRepo(), OTPs: memory.NewOTPRepo(), Sessions: memory.NewSessionRepo(),
 		ChatSessions: memory.NewChatSessionRepo(), ChatMessages: memory.NewChatMessageRepo(), Connections: memory.NewConnectionRepo(),
-		DMs: memory.NewDirectMessageRepo(), Cheers: memory.NewCheerRepo(), Pinger: memory.Pinger{}}
+		DMs: memory.NewDirectMessageRepo(), Cheers: memory.NewCheerRepo(), Challenges: memory.NewChallengeRepo(), Pinger: memory.Pinger{}}
 	r.Accounts = memory.NewAccountRepo(r.Users, r.Spaces, r.Memberships, r.Entities, r.Ops, r.OTPs, r.Sessions, r.ChatSessions, r.ChatMessages,
-		r.Connections, r.DMs, r.Cheers)
+		r.Connections, r.DMs, r.Cheers, r.Challenges)
 	return r
 }
 
@@ -80,6 +81,7 @@ func NewRepositories(cfg *config.Store, log logger.ILogger) (*Repositories, func
 		Connections: mongorepo.NewConnectionRepo(db, log),
 		DMs:         mongorepo.NewDirectMessageRepo(db, log),
 		Cheers:      mongorepo.NewCheerRepo(db, log),
+		Challenges:  mongorepo.NewChallengeRepo(db, log),
 		Accounts:    mongorepo.NewAccountRepo(db, log),
 		Pinger:      db,
 	}, cleanup, nil

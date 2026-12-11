@@ -31,3 +31,18 @@ type TodayHabit struct {
 	Icon  string
 	Done  bool
 }
+
+// ChallengeHabit is the habit a member picked for a challenge: its title and icon are shown to the friend, like
+// today's habits on their profile.
+type ChallengeHabit struct {
+	ID    string
+	Title string
+	Icon  string
+}
+
+// HabitProgress is a member's side of a challenge: the dates they completed the habit, and their local today. It
+// never carries log values, missed days or rest days, so a quiet day looks the same whatever the reason.
+type HabitProgress struct {
+	Today     string
+	DoneDates []string
+}

@@ -71,6 +71,12 @@ Access: public = no token; both = any member; owner = `RequireOwner`.
 | `POST /v1/friends/:id/cheers` | both (per-user limit) | Cheer | [cheer-service.md](../../../../domain/service/cheer-service.md) |
 | `GET /v1/cheers` | both | Cheer | [cheer-service.md](../../../../domain/service/cheer-service.md) |
 | `POST /v1/cheers/read` | both | Cheer | [cheer-service.md](../../../../domain/service/cheer-service.md) |
+| `POST /v1/challenges` | both (owners only in effect; per-user limit) | Challenge | [challenge-service.md](../../../../domain/service/challenge-service.md) |
+| `GET /v1/challenges` | both | Challenge | [challenge-service.md](../../../../domain/service/challenge-service.md) |
+| `GET /v1/challenges/:id` | both | Challenge | [challenge-service.md](../../../../domain/service/challenge-service.md) |
+| `POST /v1/challenges/:id/accept` | both (owners only in effect) | Challenge | [challenge-service.md](../../../../domain/service/challenge-service.md) |
+| `POST /v1/challenges/:id/decline` | both | Challenge | [challenge-service.md](../../../../domain/service/challenge-service.md) |
+| `DELETE /v1/challenges/:id` | both | Challenge | [challenge-service.md](../../../../domain/service/challenge-service.md) |
 | `PUT /v1/me/push-token`, `DELETE /v1/me/push-token` | both | DM | [dm-service.md](../../../../domain/service/dm-service.md) |
 | `POST /v1/sync/push` | owner | Sync | [sync.md](sync.md) |
 | `GET /v1/sync/pull` | both | Sync | [sync.md](sync.md) |

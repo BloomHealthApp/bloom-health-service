@@ -24,3 +24,7 @@ Computes streaks, completion and workout totals on the server, as a cross-check 
 
 ## ProfileActivity
 `ProfileActivity(userID)` is a friend's activity graph and today's habits, from the same scoring (`score`) as the summary. Days leave as `scoring.HeatLevel` (mirrors the app's `heatLevel` with the owner's threshold) and only when the level is above 0, so a rest or period day with nothing done is indistinguishable from a missed one. Today's habits are active and scheduled on the owner's local today, ordered by `sortOrder`, with only title, icon and done. Nil for a viewer.
+
+## Challenges
+`OwnsSpace`, `ChallengeHabit` and `HabitProgress` serve `IChallengeService`, so habit and log entities are read here only. `ChallengeHabit` is an active, non-deleted habit in the space the user owns, else nil. `HabitProgress(userID, habitID, from, to)` lists the dates in range, capped at the owner's local today, whose log is `scoring.Status == Complete` for that habit, plus that today. A deleted or archived habit still counts its existing logs. Only dates leave it: never values, rest days or anything period-related.
+

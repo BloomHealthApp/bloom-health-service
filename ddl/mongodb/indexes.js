@@ -77,3 +77,9 @@ d.cheers.createIndex({ to: 1, createdAt: -1 });
 d.cheers.createIndex({ from: 1, to: 1, createdAt: 1 });
 d.cheers.createIndex({ pairKey: 1 });
 d.cheers.createIndex({ createdAt: 1 }, { expireAfterSeconds: 2592000 });
+
+// Challenges between friends: a user's list and open count, the pair's pending invite and unfriend cascade, and a
+// 30-day TTL on endedAt (open challenges have no endedAt, so they never expire).
+d.challenges.createIndex({ "members.userId": 1, createdAt: -1 });
+d.challenges.createIndex({ pairKey: 1, status: 1 });
+d.challenges.createIndex({ endedAt: 1 }, { expireAfterSeconds: 2592000 });
