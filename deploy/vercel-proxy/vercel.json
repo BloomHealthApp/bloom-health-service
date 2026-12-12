@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "https://bloom-health-service-1034200663958.asia-south1.run.app/$1" }
+  ]
+}

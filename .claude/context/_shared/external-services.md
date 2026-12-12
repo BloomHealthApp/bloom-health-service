@@ -11,6 +11,7 @@ The service's runtime external services are MongoDB, SMTP and, for Google sign-i
 | SMTP server | OTP emails | `pkg/infrastructure/transport/smtp/` | `MAILER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASS` (secret), `MAIL_FROM` |
 
 ### MongoDB
+- **Cluster:** Atlas Cluster0, free M0 (512 MB), on GCP **asia-south1 (Mumbai)**. Run the service in the same region.
 - **Writes:** no multi-document transactions. Writes are single-document compare-and-swap on `version`, so any Atlas tier works.
 - **Startup:** the service connects and pings, then runs `EnsureIndexes` in the background, so a cold start on Vercel doesn't make its first request wait for every index check. It logs `mongo connected` and `indexes ensured` with their `ms`, which shows cold-start cost in Vercel's logs. It needs `createIndex` rights, or see `ddl/mongodb/indexes.js`. On a brand-new database the unique indexes appear a moment after startup; provision with `indexes.js` first if that matters.
 - **Access:** use a dedicated `readWrite` user on this database only, and restrict Atlas Network Access to the host's egress IPs.
@@ -42,7 +43,9 @@ The app's fallback URL is `http://localhost:8080`, but this service defaults to 
 |---|---|
 | GitHub Actions (`.github/workflows/ci.yml`, `gitleaks.yml`) | vet, race tests, build and govulncheck, plus a full-history secret scan, on push to `main` and on pull requests. Actions are pinned to full SHAs |
 | Dependabot (`.github/dependabot.yml`) | Weekly updates for Go modules, Actions and the Docker base images |
-| Docker (`Dockerfile`) | Distroless image, `ACTIVE_ENV=PROD`, exposes 3000 |
+| Docker (`Dockerfile`) | Distroless image, `ACTIVE_ENV=PROD`, exposes 3000 (Cloud Run sets `PORT=8080`, which the config reads) |
+| Cloud Run (`deploy/cloud-run/`, `.github/workflows/deploy-cloud-run.yml`) | Production target replacing Vercel: project `bloom-health-513513` (shared with the worker), service `bloom-health-service`, request-based billing, 0–3 instances. The workflow builds the image on every push to `main`, pushes it to Artifact Registry `bloom` and swaps only the image; env vars, secrets (`svc-*` in Secret Manager) and scaling are set once by hand. It runs only when the repository variable `CLOUD_RUN_DEPLOY` is `true`. GitHub signs in through the worker's `github` Workload Identity pool, provider `bloom-service` (this repo, `main` only) |
+| Vercel | Hosted production until the cutover; afterwards the project only rewrites every path to Cloud Run (`deploy/vercel-proxy/vercel.json`, Root Directory `deploy/vercel-proxy`), so the old URL keeps working for installed builds and shared links |
 
 ## Main Go libraries
 | Library | Used for |
@@ -60,8 +63,8 @@ The app's fallback URL is `http://localhost:8080`, but this service defaults to 
 - Rate limiters are in-process (`pkg/utils/ratelimit`). Each running instance has its own counts, and a restart clears them.
 - **Account purge trigger:** bloom-health-task-worker calls `POST /internal/accounts/purge-deleted` daily at 10:00 IST with `Authorization: Bearer $INTERNAL_API_SECRET` (`docs/account-deletion-contract.md`). The erase itself runs here (`PurgeDue`). `authService.eraseIfOverdue` covers a late or missed call at sign-in.
 
-## MongoDB client on Vercel
-`drivers.NewMongoDB` sets the client for a host that freezes idle instances: pooled connections close after 45s idle (`MongoMaxConnIdle`), the pool is capped at 10, and server selection and connect give up after 5s instead of the driver's 30s. Options in `MONGODB_URI` override these. Without them, the first request after an idle period could wait on dead connections until the platform timed it out, which showed up as a slow or failing chat list.
+## MongoDB client on Vercel and Cloud Run
+`drivers.NewMongoDB` sets the client for a host that freezes idle instances (Vercel, and Cloud Run with request-based billing, which throttles CPU between requests): pooled connections close after 45s idle (`MongoMaxConnIdle`), the pool is capped at 10, and server selection and connect give up after 5s instead of the driver's 30s. Options in `MONGODB_URI` override these. Without them, the first request after an idle period could wait on dead connections until the platform timed it out, which showed up as a slow or failing chat list.
 
 ## Android App Links
-Shared profile links are `PUBLIC_BASE_URL/u/{code}` (default `https://bloom-health-service.vercel.app`). Android opens them in the app only if `/.well-known/assetlinks.json` on that host lists `com.bloomhealthapp.app` with the release signing certificate's SHA-256 fingerprint: set `ANDROID_CERT_SHA256S` (comma-separated, `AA:BB:…`; Play App Signing's key from the Play Console, plus the upload or debug key for test builds). Until it's set, links open the `/u/{code}` web page. Changing the host means changing the app's `intentFilters` too. `PLAY_STORE_URL` is where that page's "Get Bloom" button goes.
+Shared profile links are `PUBLIC_BASE_URL/u/{code}` (default `https://bloom-health-service.vercel.app`). Android opens them in the app only if `/.well-known/assetlinks.json` on that host lists `com.bloomhealthapp.app` with the release signing certificate's SHA-256 fingerprint: set `ANDROID_CERT_SHA256S` (comma-separated, `AA:BB:…`; Play App Signing's key from the Play Console, plus the upload or debug key for test builds). Until it's set, links open the `/u/{code}` web page. Changing the host means changing the app's `intentFilters` too. After the Cloud Run move the old host keeps verifying through the Vercel rewrite: Android needs a 200 with no redirect, and a rewrite gives that. A redirect would also break the API for installed builds, because OkHttp doesn't follow 307/308 for POST and drops `Authorization` when the host changes. `PLAY_STORE_URL` is where that page's "Get Bloom" button goes.

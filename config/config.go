@@ -19,9 +19,11 @@ import (
 
 // Store is the typed service configuration.
 type Store struct {
-	ActiveEnv  string // DEV | STAG | PROD
-	Port       string
-	TrustProxy bool
+	ActiveEnv string // DEV | STAG | PROD
+	Port      string
+	// ProxyHops is how many trusted proxies append to X-Forwarded-For in front of the service (TRUSTED_PROXY_HOPS;
+	// TRUST_PROXY=true alone means 1). 0 uses the TCP peer. See middleware.ClientIP.
+	ProxyHops int
 	// CORSOrigins lists allowed browser origins; empty (default) disables CORS headers.
 	CORSOrigins []string
 	Version     string
@@ -80,6 +82,7 @@ type Store struct {
 var envBindings = map[string]string{
 	"server.port":                "PORT",
 	"server.trustProxy":          "TRUST_PROXY",
+	"server.trustedProxyHops":    "TRUSTED_PROXY_HOPS",
 	"server.corsOrigins":         "CORS_ORIGINS",
 	"log.level":                  "LOG_LEVEL",
 	"store.kind":                 "STORE",
@@ -128,7 +131,7 @@ func NewConfig() (*Store, error) {
 		}
 	}
 	c := &Store{
-		ActiveEnv: env, Port: v.GetString("server.port"), TrustProxy: v.GetBool("server.trustProxy"),
+		ActiveEnv: env, Port: v.GetString("server.port"), ProxyHops: proxyHops(v.GetInt("server.trustedProxyHops"), v.GetBool("server.trustProxy")),
 		CORSOrigins: splitList(v.GetString("server.corsOrigins")), Version: v.GetString("server.version"), LogLevel: v.GetString("log.level"),
 		StoreKind: strings.ToLower(v.GetString("store.kind")), MongoDB: v.GetString("store.mongoDb"),
 		Issuer: v.GetString("auth.issuer"), OTPResendAfter: time.Duration(v.GetInt("auth.otpResendSeconds")) * time.Second,
@@ -153,6 +156,17 @@ func NewConfig() (*Store, error) {
 	c.Chat.DailyMessageCap = v.GetInt("chat.dailyMessageCap") // UnmarshalKey does not see env overrides
 	c.Chat = c.Chat.WithDefaults()
 	return c, c.Validate()
+}
+
+// proxyHops resolves TRUSTED_PROXY_HOPS, falling back to TRUST_PROXY=true as one hop.
+func proxyHops(hops int, trustProxy bool) int {
+	if hops > 0 {
+		return hops
+	}
+	if trustProxy {
+		return 1
+	}
+	return 0
 }
 
 // Validate checks required settings and production safety rules.

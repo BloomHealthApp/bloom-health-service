@@ -14,6 +14,8 @@ An environment override only works if its variable is listed in `envBindings`. `
 
 - `INTERNAL_API_SECRET` (env only) authenticates bloom-health-task-worker's `POST /internal/accounts/purge-deleted` (`Authorization: Bearer`, constant-time compare). Empty turns the internal routes off (404). The same value is in the worker's env.
 
+- `TRUSTED_PROXY_HOPS` (int) sets `Store.ProxyHops`. When it is 0, `TRUST_PROXY=true` means 1, so existing deployments behave the same. See `pkg/middleware/context.md` (Client IP).
+
 ## Related
 `_shared/security-invariants.md`
 

@@ -1,5 +1,5 @@
 {
-  "server": { "port": "3000", "trustProxy": false, "version": "1.0.0" },
+  "server": { "port": "3000", "trustProxy": false, "trustedProxyHops": 0, "version": "1.0.0" },
   "log": { "level": "debug" },
   "store": { "kind": "memory", "mongoDb": "bubu_bloom_dev" },
   "auth": { "issuer": "bloom-health", "otpResendSeconds": 30 },
