@@ -1013,6 +1013,21 @@ func (mr *MockIDirectMessageRepoMockRecorder) ByID(arg0, arg1 interface{}) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ByID", reflect.TypeOf((*MockIDirectMessageRepo)(nil).ByID), arg0, arg1)
 }
 
+// CountFrom mocks base method.
+func (m *MockIDirectMessageRepo) CountFrom(arg0 context.Context, arg1, arg2 string, arg3 time.Time, arg4 int) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountFrom", arg0, arg1, arg2, arg3, arg4)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountFrom indicates an expected call of CountFrom.
+func (mr *MockIDirectMessageRepoMockRecorder) CountFrom(arg0, arg1, arg2, arg3, arg4 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountFrom", reflect.TypeOf((*MockIDirectMessageRepo)(nil).CountFrom), arg0, arg1, arg2, arg3, arg4)
+}
+
 // CountSentSince mocks base method.
 func (m *MockIDirectMessageRepo) CountSentSince(arg0 context.Context, arg1 string, arg2 time.Time) (int, error) {
 	m.ctrl.T.Helper()

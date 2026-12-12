@@ -62,7 +62,8 @@ func TestFriendsMessageEachOther(t *testing.T) {
 	require.Equal(t, 200, st, inbox)
 	require.EqualValues(t, 1, inbox["unreadCount"])
 	thread := list(inbox, "items")[0].(map[string]any)
-	require.Equal(t, []string{"friend", "last", "unread"}, keys(thread))
+	require.Equal(t, []string{"friend", "last", "unread", "unreadCount"}, keys(thread))
+	require.EqualValues(t, 1, thread["unreadCount"])
 	require.Equal(t, []string{"avatar", "displayName", "id"}, keys(thread["friend"].(map[string]any)))
 	require.Equal(t, false, thread["last"].(map[string]any)["mine"])
 
@@ -99,6 +100,20 @@ func TestFriendsMessageEachOther(t *testing.T) {
 	require.NotEqual(t, seenBefore, afterRead["seenAt"])
 	_, otherInbox := e.do("GET", "/v1/dm/threads", other, nil)
 	require.EqualValues(t, 0, otherInbox["unreadCount"])
+
+	// Messages from Other pile up in Anu's inbox: the chat's count follows, and drops to 0 once read.
+	_, pile := e.do("GET", "/v1/dm/threads", anu, nil)
+	require.EqualValues(t, 1, list(pile, "items")[0].(map[string]any)["unreadCount"], "only 'new one' came after Anu's last reply")
+	st, _ = e.sendDM(other, anuID, "more")
+	require.Equal(t, 201, st)
+	_, pile = e.do("GET", "/v1/dm/threads", anu, nil)
+	require.EqualValues(t, 2, list(pile, "items")[0].(map[string]any)["unreadCount"])
+	require.EqualValues(t, 1, pile["unreadCount"], "the top-level count stays the number of unread chats")
+	e.clock.SetOffset(2 * time.Minute)
+	st, _ = e.do("POST", "/v1/dm/"+otherID+"/read", anu, nil)
+	require.Equal(t, 204, st)
+	_, pile = e.do("GET", "/v1/dm/threads", anu, nil)
+	require.EqualValues(t, 0, list(pile, "items")[0].(map[string]any)["unreadCount"])
 
 	// Strangers can't read, send or mark read, and get the same 404 as for an unknown id.
 	for _, path := range []string{"/v1/dm/" + anuID + "/messages", "/v1/dm/nobody/messages"} {
