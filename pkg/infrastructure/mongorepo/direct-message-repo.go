@@ -34,6 +34,8 @@ type IDirectMessageRepo interface {
 	MarkRead(ctx context.Context, pairKey, userID string, at time.Time) error
 	// CountSentSince counts the messages senderID sent at or after since.
 	CountSentSince(ctx context.Context, senderID string, since time.Time) (int, error)
+	// CountFrom counts the messages senderID sent in the pair's thread after since, stopping at limit.
+	CountFrom(ctx context.Context, pairKey, senderID string, since time.Time, limit int) (int, error)
 	// DeletePair removes the pair's thread and every message in it.
 	DeletePair(ctx context.Context, pairKey string) error
 }
@@ -135,6 +137,13 @@ func (r *directMessageRepo) MarkRead(ctx context.Context, pairKey, userID string
 
 func (r *directMessageRepo) CountSentSince(ctx context.Context, senderID string, since time.Time) (int, error) {
 	n, err := r.msgs().CountDocuments(ctx, bson.D{{Key: "senderId", Value: senderID}, {Key: "createdAt", Value: bson.D{{Key: "$gte", Value: since}}}})
+	return int(n), err
+}
+
+func (r *directMessageRepo) CountFrom(ctx context.Context, pairKey, senderID string, since time.Time, limit int) (int, error) {
+	n, err := r.msgs().CountDocuments(ctx,
+		bson.D{{Key: "pairKey", Value: pairKey}, {Key: "senderId", Value: senderID}, {Key: "createdAt", Value: bson.D{{Key: "$gt", Value: since}}}},
+		options.Count().SetLimit(int64(limit)))
 	return int(n), err
 }
 

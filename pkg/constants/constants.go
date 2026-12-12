@@ -50,6 +50,8 @@ const (
 	MaxDMPageLimit     = 100
 	// DMDailyCap is how many messages one user can send per UTC day.
 	DMDailyCap = 500
+	// MaxDMUnreadCounted caps a chat's unread count, so counting stays cheap.
+	MaxDMUnreadCounted = 99
 	// MaxDMThreadsListed bounds the inbox.
 	MaxDMThreadsListed = 200
 	// MaxPushTokensPerUser keeps the newest devices only; older ones drop off.

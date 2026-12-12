@@ -117,6 +117,12 @@ func (s *dmService) Threads(ctx context.Context, actor *bo.Actor) (*response.DMT
 		}
 		if item.Unread {
 			out.UnreadCount++
+			n, err := s.dms.CountFrom(ctx, t.ID, otherMember(t, me), t.ReadAt[me], constants.MaxDMUnreadCounted)
+			if err != nil {
+				return nil, internalErr(s.log, ctx, "dm: unread count failed", err)
+			}
+			// The newest message is unread, so a thread that says so has at least one.
+			item.UnreadCount = max(n, 1)
 		}
 		out.Items = append(out.Items, item)
 	}

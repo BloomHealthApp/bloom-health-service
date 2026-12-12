@@ -13,6 +13,8 @@ type DMThreadResponse struct {
 	Friend PublicProfileResponse `json:"friend"`
 	Last   *DMLastResponse       `json:"last"`
 	Unread bool                  `json:"unread"`
+	// UnreadCount is how many of the friend's messages you haven't read (at most MaxDMUnreadCounted), 0 when none.
+	UnreadCount int `json:"unreadCount"`
 }
 
 type DMLastResponse struct {

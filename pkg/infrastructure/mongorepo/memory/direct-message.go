@@ -161,6 +161,18 @@ func (r *directMessageRepo) CountSentSince(_ context.Context, senderID string, s
 	return n, nil
 }
 
+func (r *directMessageRepo) CountFrom(_ context.Context, pairKey, senderID string, since time.Time, limit int) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, m := range r.msgs {
+		if m.PairKey == pairKey && m.SenderID == senderID && m.CreatedAt.After(since) {
+			n++
+		}
+	}
+	return min(n, limit), nil
+}
+
 func (r *directMessageRepo) DeletePair(_ context.Context, pairKey string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
