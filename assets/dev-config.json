@@ -13,10 +13,9 @@
     ]
   },
   "assistant": {
-    "baseUrl": "https://api.groq.com/openai/v1",
+    "enabled": true,
     "model": "openai/gpt-oss-120b",
     "reasoningEffort": "low",
-    "timeoutSeconds": 9,
     "dailyCap": 100
   }
 }

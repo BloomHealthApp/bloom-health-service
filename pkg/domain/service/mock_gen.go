@@ -1533,17 +1533,32 @@ func (m *MockIAssistantService) EXPECT() *MockIAssistantServiceMockRecorder {
 	return m.recorder
 }
 
-// Command mocks base method.
-func (m *MockIAssistantService) Command(arg0 context.Context, arg1 *bo.Actor, arg2 *request.AssistantCommandReq) (*response.AssistantCommandResponse, errors.IHttpError) {
+// Result mocks base method.
+func (m *MockIAssistantService) Result(arg0 context.Context, arg1 *bo.Actor, arg2 string) (*response.AssistantCommandResponse, errors.IHttpError) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Command", arg0, arg1, arg2)
+	ret := m.ctrl.Call(m, "Result", arg0, arg1, arg2)
 	ret0, _ := ret[0].(*response.AssistantCommandResponse)
 	ret1, _ := ret[1].(errors.IHttpError)
 	return ret0, ret1
 }
 
-// Command indicates an expected call of Command.
-func (mr *MockIAssistantServiceMockRecorder) Command(arg0, arg1, arg2 interface{}) *gomock.Call {
+// Result indicates an expected call of Result.
+func (mr *MockIAssistantServiceMockRecorder) Result(arg0, arg1, arg2 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Command", reflect.TypeOf((*MockIAssistantService)(nil).Command), arg0, arg1, arg2)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Result", reflect.TypeOf((*MockIAssistantService)(nil).Result), arg0, arg1, arg2)
+}
+
+// Submit mocks base method.
+func (m *MockIAssistantService) Submit(arg0 context.Context, arg1 *bo.Actor, arg2 *request.AssistantCommandReq) (*response.AssistantQueuedResponse, errors.IHttpError) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Submit", arg0, arg1, arg2)
+	ret0, _ := ret[0].(*response.AssistantQueuedResponse)
+	ret1, _ := ret[1].(errors.IHttpError)
+	return ret0, ret1
+}
+
+// Submit indicates an expected call of Submit.
+func (mr *MockIAssistantServiceMockRecorder) Submit(arg0, arg1, arg2 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Submit", reflect.TypeOf((*MockIAssistantService)(nil).Submit), arg0, arg1, arg2)
 }

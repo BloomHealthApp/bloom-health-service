@@ -75,6 +75,7 @@ func (r *accountRepo) EraseUser(ctx context.Context, u *dao.User) error {
 		{constants.CollChallenges, bson.D{{Key: "members.userId", Value: u.ID}}},
 		{constants.CollConnections, involving(u.ID)},
 		{constants.CollAssistantUsage, byUser},
+		{constants.CollAssistantCommands, byUser},
 		{constants.CollChatMessages, byUser},
 		{constants.CollChatSessions, byUser},
 		{constants.CollSessions, byUser},

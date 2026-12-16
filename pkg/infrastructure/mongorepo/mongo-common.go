@@ -135,6 +135,13 @@ func EnsureIndexes(ctx context.Context, db drivers.IMongoDB) error {
 		mongo.IndexModel{Keys: asc("expiresAt"), Options: options.Index().SetExpireAfterSeconds(0)}); err != nil {
 		return err
 	}
+	// Queued commands: the worker's claim, account erase, and expiry of their text.
+	if err := idx(constants.CollAssistantCommands,
+		mongo.IndexModel{Keys: asc("status", "runAt", "createdAt")},
+		mongo.IndexModel{Keys: asc("userId")},
+		mongo.IndexModel{Keys: asc("expiresAt"), Options: options.Index().SetExpireAfterSeconds(0)}); err != nil {
+		return err
+	}
 	// Cheers expire after CheerRetention; the daily cap counts per sender and friend.
 	if err := idx(constants.CollCheers,
 		mongo.IndexModel{Keys: bson.D{{Key: "to", Value: 1}, {Key: "createdAt", Value: -1}}},

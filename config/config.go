@@ -158,7 +158,6 @@ func NewConfig() (*Store, error) {
 	if err := v.UnmarshalKey("assistant", &c.Assistant); err != nil {
 		return nil, fmt.Errorf("read assistant config: %w", err)
 	}
-	c.Assistant.APIKey = strings.TrimSpace(os.Getenv("GROQ_API_KEY"))
 	c.Assistant = c.Assistant.WithDefaults()
 	return c, c.Validate()
 }

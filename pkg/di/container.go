@@ -10,7 +10,6 @@ import (
 	"github.com/BloomHealthApp/bloom-health-service/config"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/service"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/drivers"
-	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/transport/llm"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/transport/smtp"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/logger"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/utils/clock"
@@ -40,7 +39,7 @@ var services = wire.NewSet(
 
 var repositoryFields = wire.FieldsOf(new(*Repositories),
 	"Users", "Spaces", "Memberships", "Entities", "Ops", "OTPs", "Sessions", "ChatSessions", "ChatMessages", "Connections", "DMs", "Cheers", "Challenges", "Accounts",
-	"AssistantUsage", "Pinger")
+	"AssistantUsage", "Commands", "Pinger")
 
 var app = wire.NewSet(
 	ratelimit.NewSet,
@@ -59,7 +58,6 @@ func InitializeApp() (AppInterface, func(), error) {
 		smtp.NewMailer,
 		drivers.NewGoogleVerifier,
 		drivers.NewExpoPushSender,
-		NewModelClient,
 		NewRepositories,
 		app,
 	)
@@ -69,7 +67,7 @@ func InitializeApp() (AppInterface, func(), error) {
 // InitializeTestApp builds the graph from explicit dependencies (in-memory repositories, fake clock,
 // capturing mailer, fake Google verifier) so tests exercise the real services and HTTP layer.
 func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, mailer smtp.IMailer, google drivers.IGoogleVerifier,
-	push drivers.IPushSender, model llm.IClient, repos *Repositories) (AppInterface, error) {
+	push drivers.IPushSender, repos *Repositories) (AppInterface, error) {
 	wire.Build(app)
 	return nil, nil
 }

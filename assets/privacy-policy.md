@@ -1,6 +1,6 @@
 # Sehmigo privacy policy
 
-_Last updated: 16 December 2026_
+_Last updated: 17 December 2026_
 
 Sehmigo helps you build daily habits, log workouts, track your cycle and chat with Migo, an AI assistant. This policy explains what we collect, why, who it goes to and the choices you have.
 
@@ -12,7 +12,7 @@ Sehmigo helps you build daily habits, log workouts, track your cycle and chat wi
 - Period tracker: the period dates you enter, if the tracker is on.
 - Steps: if you turn on Auto-track steps, your daily step totals from Health Connect (Android) or Apple Health (iPhone). If you also allow it, we read your daily active calories burned to show on the home-screen widget. Calories stay on your phone: they are never sent to our servers. We read nothing else.
 - Migo chats: the messages you send to Migo and its replies.
-- Voice assistant: what you say or type to it, as text, to work out the change you asked for. We do not store it.
+- Voice assistant: what you say or type to it, as text, to work out the change you asked for. We delete it within about 10 minutes.
 - Technical data: sign-in tokens and basic request logs (time, address, errors) that keep the service secure and working.
 
 ## How we use it
@@ -38,7 +38,7 @@ You can turn off Auto-track steps at any time in Settings, or remove the permiss
 
 The voice assistant is off until you allow it. Your phone's speech service turns your voice into text, and may use its maker's servers to do so (for example Google or Apple). We never receive your audio.
 
-The text of your command is sent to Groq with your habit names, goals, time windows and today's progress. Step totals read from Health Connect or Apple Health, period data, gender, notes and profile details are never included. We keep only a daily count of commands.
+The text of your command is sent to Groq with your habit names, goals, time windows and today's progress. Step totals read from Health Connect or Apple Health, period data, gender, notes and profile details are never included. To answer it, our database holds the command and that habit information for about 10 minutes, then deletes them. After that we keep only a daily count of commands.
 
 Nothing changes until you tap Apply. You can turn the assistant off in Settings.
 
