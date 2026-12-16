@@ -84,6 +84,7 @@ func RegisterRoutes(v1 *gin.RouterGroup) {
 	owner.PATCH("/workouts/:id", HandlePatchWorkout)
 	owner.DELETE("/workouts/:id", HandleDeleteWorkout)
 	owner.POST("/sync/push", HandleSyncPush)
+	owner.POST("/assistant/commands", middleware.LimitAssistant(), HandleAssistantCommand)
 	// period tracker: owner only (viewers get 403) and only while the owner's tracker is enabled
 	owner.GET("/periods", HandleListPeriods)
 	owner.POST("/periods", HandleCreatePeriod)

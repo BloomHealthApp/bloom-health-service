@@ -53,6 +53,9 @@ type Store struct {
 	// Chat configures the AI chat API (model catalogue, quotas). The model is called by bloom-health-task-worker.
 	Chat ChatConfig
 
+	// Assistant configures the habit voice assistant (POST /v1/assistant/commands).
+	Assistant AssistantConfig
+
 	// Secrets and deployment-specific values: environment only, never in the JSON files.
 	MongoURI     string
 	AccessSecret string
@@ -152,6 +155,11 @@ func NewConfig() (*Store, error) {
 	}
 	c.Chat.DailyMessageCap = v.GetInt("chat.dailyMessageCap") // UnmarshalKey does not see env overrides
 	c.Chat = c.Chat.WithDefaults()
+	if err := v.UnmarshalKey("assistant", &c.Assistant); err != nil {
+		return nil, fmt.Errorf("read assistant config: %w", err)
+	}
+	c.Assistant.APIKey = strings.TrimSpace(os.Getenv("GROQ_API_KEY"))
+	c.Assistant = c.Assistant.WithDefaults()
 	return c, c.Validate()
 }
 

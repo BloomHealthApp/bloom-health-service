@@ -1,6 +1,6 @@
 # Chat queue contract (bloom-health-service ⇄ bloom-health-task-worker)
 
-The AI chat ("Bloomy") is split across two services that share one MongoDB database:
+The AI chat ("Migo") is split across two services that share one MongoDB database:
 
 - **bloom-health-service** owns the REST API (`docs/api-contract.md`, "Chat"), creates sessions, stores user messages and enqueues pending assistant messages. It never calls a model and holds no model API key.
 - **bloom-health-task-worker** claims pending assistant messages, calls the model, and settles them.

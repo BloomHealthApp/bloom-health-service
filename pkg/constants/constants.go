@@ -71,6 +71,8 @@ const (
 	ChallengeEndedRetention = 30 * 24 * time.Hour
 	// MaxChallengesListed bounds GET /challenges.
 	MaxChallengesListed = 20
+	// MaxAssistantActions caps the changes one spoken command can propose.
+	MaxAssistantActions = 10
 )
 
 // Request header names understood by the generic-request-info middleware.
@@ -111,11 +113,12 @@ const (
 	CollSessions    = "refreshSessions"
 	CollCounters    = "counters"
 	// Chat collections are shared with bloom-health-task-worker (docs/chat-contract.md).
-	CollChatSessions = "chatSessions"
-	CollChatMessages = "chatMessages"
-	CollConnections  = "connections"
-	CollDMThreads    = "dmThreads"
-	CollDMs          = "directMessages"
-	CollCheers       = "cheers"
-	CollChallenges   = "challenges"
+	CollChatSessions   = "chatSessions"
+	CollChatMessages   = "chatMessages"
+	CollConnections    = "connections"
+	CollDMThreads      = "dmThreads"
+	CollDMs            = "directMessages"
+	CollCheers         = "cheers"
+	CollChallenges     = "challenges"
+	CollAssistantUsage = "assistantUsage"
 )

@@ -62,6 +62,7 @@ type Set struct {
 	Cheers *Keyed
 	// Challenges limits challenge invites per user.
 	Challenges *Keyed
+	Assistant  *Keyed
 }
 
 // NewSet builds the production limits.
@@ -75,5 +76,6 @@ func NewSet() *Set {
 		Messages:    NewKeyed(rate.Every(time.Second), 20),
 		Cheers:      NewKeyed(rate.Every(3*time.Second), 10),
 		Challenges:  NewKeyed(rate.Every(30*time.Second), 10),
+		Assistant:   NewKeyed(rate.Every(3*time.Second), 10),
 	}
 }

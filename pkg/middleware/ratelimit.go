@@ -108,3 +108,15 @@ func LimitProfilePage() gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// LimitAssistant limits assistant commands per user (after auth), since each one costs a model call.
+func LimitAssistant() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		a := utils.GetActor(c.Request.Context())
+		if a == nil || !di.AppLogic.GetRateLimiters().Assistant.Allow(a.User.ID) {
+			utils.RespondError(c, apperrors.TooManyRequestsError("too many commands, slow down", "5"))
+			return
+		}
+		c.Next()
+	}
+}

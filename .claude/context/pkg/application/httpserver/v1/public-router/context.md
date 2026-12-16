@@ -80,6 +80,7 @@ Access: public = no token; both = any member; owner = `RequireOwner`.
 | `PUT /v1/me/push-token`, `DELETE /v1/me/push-token` | both | DM | [dm-service.md](../../../../domain/service/dm-service.md) |
 | `POST /v1/sync/push` | owner | Sync | [sync.md](sync.md) |
 | `GET /v1/sync/pull` | both | Sync | [sync.md](sync.md) |
+| `POST /v1/assistant/commands` | owner | Voice assistant | [assistant-service.md](../../../../domain/service/assistant-service.md) |
 | `GET /v1/chat/models` | both | Chat | [chat.md](chat.md) |
 | `POST /v1/chat/sessions` | both | Chat | [chat.md](chat.md) |
 | `GET /v1/chat/sessions` | both | Chat | [chat.md](chat.md) |

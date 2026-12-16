@@ -9,30 +9,33 @@ import (
 )
 
 type accountRepo struct {
-	users        *userRepo
-	spaces       *spaceRepo
-	memberships  *membershipRepo
-	entities     *entityRepo
-	ops          *opRepo
-	otps         *otpRepo
-	sessions     *sessionRepo
-	chatSessions *chatSessionRepo
-	chatMessages *chatMessageRepo
-	connections  *connectionRepo
-	dms          *directMessageRepo
-	cheers       *cheerRepo
-	challenges   *challengeRepo
+	users          *userRepo
+	spaces         *spaceRepo
+	memberships    *membershipRepo
+	entities       *entityRepo
+	ops            *opRepo
+	otps           *otpRepo
+	sessions       *sessionRepo
+	chatSessions   *chatSessionRepo
+	chatMessages   *chatMessageRepo
+	connections    *connectionRepo
+	dms            *directMessageRepo
+	cheers         *cheerRepo
+	challenges     *challengeRepo
+	assistantUsage *assistantUsageRepo
 }
 
 // NewAccountRepo erases from the given memory repositories, which must come from this package's constructors.
 func NewAccountRepo(users mongorepo.IUserRepo, spaces mongorepo.ISpaceRepo, memberships mongorepo.IMembershipRepo,
 	entities mongorepo.IEntityRepo, ops mongorepo.IOpRepo, otps mongorepo.IOTPRepo, sessions mongorepo.ISessionRepo,
 	chatSessions mongorepo.IChatSessionRepo, chatMessages mongorepo.IChatMessageRepo, connections mongorepo.IConnectionRepo,
-	dms mongorepo.IDirectMessageRepo, cheers mongorepo.ICheerRepo, challenges mongorepo.IChallengeRepo) mongorepo.IAccountRepo {
+	dms mongorepo.IDirectMessageRepo, cheers mongorepo.ICheerRepo, challenges mongorepo.IChallengeRepo,
+	assistantUsage mongorepo.IAssistantUsageRepo) mongorepo.IAccountRepo {
 	return &accountRepo{users: users.(*userRepo), spaces: spaces.(*spaceRepo), memberships: memberships.(*membershipRepo),
 		entities: entities.(*entityRepo), ops: ops.(*opRepo), otps: otps.(*otpRepo), sessions: sessions.(*sessionRepo),
 		chatSessions: chatSessions.(*chatSessionRepo), chatMessages: chatMessages.(*chatMessageRepo), connections: connections.(*connectionRepo),
-		dms: dms.(*directMessageRepo), cheers: cheers.(*cheerRepo), challenges: challenges.(*challengeRepo)}
+		dms: dms.(*directMessageRepo), cheers: cheers.(*cheerRepo), challenges: challenges.(*challengeRepo),
+		assistantUsage: assistantUsage.(*assistantUsageRepo)}
 }
 
 func (r *accountRepo) EraseSpace(_ context.Context, spaceID string) error {
@@ -68,6 +71,10 @@ func (r *accountRepo) EraseSpace(_ context.Context, spaceID string) error {
 }
 
 func (r *accountRepo) EraseUser(_ context.Context, u *dao.User) error {
+	r.assistantUsage.mu.Lock()
+	delete(r.assistantUsage.counts, u.ID)
+	r.assistantUsage.mu.Unlock()
+
 	r.dms.eraseUser(u.ID)
 	r.cheers.eraseUser(u.ID)
 	r.challenges.eraseUser(u.ID)

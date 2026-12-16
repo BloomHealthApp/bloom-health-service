@@ -1,4 +1,4 @@
-# Bloom Health API Contract v1
+# Sehmigo API Contract v1
 
 Single source of truth for `bloom-health-service` (Go) and `bloom-health-app` (Expo/TS).
 Base URL: `EXPO_PUBLIC_API_BASE_URL` (no trailing slash). All paths prefixed `/v1`. JSON only, `camelCase`, UTF-8.
@@ -95,7 +95,7 @@ Viewer freshness: pull on app foreground, tab focus, pull-to-refresh, and every 
 
 Client retry: exponential backoff 2s→5min with jitter on network/5xx; never retry `rejected`; mark `failed` after 8 attempts (user can retry manually). Status chip: `synced | pending(n) | failed(n) | offline`.
 
-## Chat (Bloomy, the AI assistant)
+## Chat (Migo, the AI assistant)
 Online only: these endpoints do not go through sync. Any role may chat; every session is private to the user who created it (other users, including the owner/viewer of the same space, get `404`). v1 sends only the conversation to the model, never habits, logs, workouts, periods or profile data.
 `ChatModel`: `{id, label, vendor, default (bool)}`. `ChatSession`: `{id, title, modelId, contextScopes ([], reserved), pendingMessageId (string|null: the assistant message being answered), createdAt, updatedAt}`.
 `ChatMessage`: `{id, sessionId, idx (int, 0-based, ascending), role ("user"|"assistant"), content, status ("pending"|"succeeded"|"failed"), modelId, errorCode (string|null), createdAt, updatedAt}`.
@@ -118,7 +118,7 @@ Online only, like Chat. Any role. You can only send someone a friend request thr
 - `DELETE /connections/{id}` → `204`: unfriend (either side) or withdraw your own pending request. The addressee of a pending request declines instead (`404` here).
 - `GET /profiles/{userId}` → `PublicProfile` with stats, for a friend or yourself; `404` for anyone else.
 - `GET /profiles/{userId}/activity` → `{days: [{date, level}], todayHabits: [{title, icon, done}]}`, for a friend or yourself; `404` for anyone else. `days` covers the last 53 weeks in the owner's timezone and lists only days with progress (`level` 1-4, the app's heat buckets); every other day is 0. No rest-day flag, percentages or log values. Both lists are empty for an account without a space of its own.
-- Public (no token): `GET /u/{code}` is an HTML page with the first name and an initial only, "Open in Bloom" (`bloomhealth://u/{code}`) and "Get Bloom" buttons, `noindex`, rate limited per IP; an inactive link gets one generic `404` page. `GET /.well-known/assetlinks.json` lists the Android app for App Links.
+- Public (no token): `GET /u/{code}` is an HTML page with the first name and an initial only, "Open in Sehmigo" (`bloomhealth://u/{code}`) and "Get Sehmigo" buttons, `noindex`, rate limited per IP; an inactive link gets one generic `404` page. `GET /.well-known/assetlinks.json` lists the Android app for App Links.
 - Erasing an account removes its link code, requests and friendships, its chats with friends (both sides' messages), the cheers it sent and received, the challenges it was in, and its push tokens.
 
 ## Messages (friends only)
@@ -154,3 +154,10 @@ Push data for all three pushes ("…is done 🎉" goes to both members when it c
 
 ## Security notes
 No DB URIs/secrets in the app. Access token 15 min (HS256/EdDSA via env key), refresh rotation, rate limits on `/auth/*` (per IP + per email). Logs never contain tokens, OTPs, wellness values, period/gender data or chat text. Chat messages are sent to a third-party model provider (Groq) by the worker; the app never talks to the provider. Period data is stored in the same MongoDB as everything else (not end-to-end encrypted); privacy is enforced by server-side filtering.
+
+## Voice assistant
+Online only, owner only (viewers get `403`). It proposes changes and makes none: the app applies them after the owner taps Apply. Nothing about a command is stored except a per-user daily count.
+`POST /assistant/commands` `{text (1-500 chars), localDate, habits: AssistantHabit[] (max 50), history: [{role: "user"|"assistant", text (1-500)}] (max 6)}` → `200 {reply: string, actions: [{tool, args}]}`.
+`AssistantHabit`: `{id, title, trackingType, target, targetMax|null, targetComparison, unit|null, window: {start, end}|null, todayValue|null, todayStatus ("" when nothing is logged)}`. The app leaves out today's value for step totals read from the phone's health data.
+Tools and `args` (at most 10 actions): `log_habit {habitId, value}`, `skip_habit {habitId}`, `add_water {ml}`, `add_steps {steps}`, `create_habit {title, trackingType, target, targetMax?, unit?, window?, days?, atMost}`, `edit_habit {habitId, title?, target?, targetMax?, unit?, window? (null removes it), days?}`, `archive_habit {habitId}`, `log_workout {type, minutes}`, `set_reminder {key, time?, enabled?}`, `open_screen {screen ("progress"|"calendar"|"habit"|"reminders"), habitId?}`.
+The server drops tool calls with unknown tools, habits or values, and says so in `reply`. Errors: `404` when the server has no model key, `429` past the burst limit or 100 commands per UTC day, `503` when the model fails or times out.

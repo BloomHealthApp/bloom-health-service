@@ -35,6 +35,7 @@ type AppInterface interface {
 	GetDMService() service.IDMService
 	GetCheerService() service.ICheerService
 	GetChallengeService() service.IChallengeService
+	GetAssistantService() service.IAssistantService
 }
 
 type appLogic struct {
@@ -58,6 +59,7 @@ type appLogic struct {
 	dm         service.IDMService
 	cheer      service.ICheerService
 	challenge  service.IChallengeService
+	assistant  service.IAssistantService
 }
 
 func (a *appLogic) GetLogger() logger.ILogger                        { return a.logger }
@@ -80,3 +82,4 @@ func (a *appLogic) GetConnectionService() service.IConnectionService { return a.
 func (a *appLogic) GetDMService() service.IDMService                 { return a.dm }
 func (a *appLogic) GetCheerService() service.ICheerService           { return a.cheer }
 func (a *appLogic) GetChallengeService() service.IChallengeService   { return a.challenge }
+func (a *appLogic) GetAssistantService() service.IAssistantService   { return a.assistant }

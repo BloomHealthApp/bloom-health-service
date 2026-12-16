@@ -20,10 +20,10 @@ import (
 )
 
 type dmMocks struct {
-	users  *mongorepo.MockIUserRepo
-	conns  *mongorepo.MockIConnectionRepo
-	dms    *mongorepo.MockIDirectMessageRepo
-	push   *drivers.MockIPushSender
+	users *mongorepo.MockIUserRepo
+	conns *mongorepo.MockIConnectionRepo
+	dms   *mongorepo.MockIDirectMessageRepo
+	push  *drivers.MockIPushSender
 }
 
 func createDMService(ctrl *gomock.Controller, setup func(m *dmMocks)) IDMService {
