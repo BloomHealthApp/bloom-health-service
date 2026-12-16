@@ -25,6 +25,7 @@
 | `ISettingsService` | [settings-service.md](settings-service.md) | entities, Sync |
 | `IStatsService` | [stats-service.md](stats-service.md) | entities, users, memberships |
 | `IHealthService` | [health-service.md](health-service.md) | `drivers.IPinger` |
+| `IAssistantService` | [assistant-service.md](assistant-service.md) | model client, `assistantUsage`, `config.AssistantConfig` |
 | `IChatService` | [chat-service.md](chat-service.md) | chat sessions, chat messages, `config.ChatConfig` |
 | `IConnectionService` | [connection-service.md](connection-service.md) | users, connections, DMs, cheers and challenges (unfriend deletes all three), Stats, `config.PublicBaseURL` |
 | `IDMService` | [dm-service.md](dm-service.md) | users (incl. `pushTokens`), connections, DMs, `drivers.IPushSender` |

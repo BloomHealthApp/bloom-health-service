@@ -10,6 +10,7 @@ import (
 	"github.com/BloomHealthApp/bloom-health-service/config"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/service"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/drivers"
+	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/transport/llm"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/transport/smtp"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/logger"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/utils/clock"
@@ -70,6 +71,9 @@ func InitializeApp() (AppInterface, func(), error) {
 	idmService := service.NewDMService(iLogger, iUserRepo, iConnectionRepo, iDirectMessageRepo, iPushSender, clockClock)
 	iCheerService := service.NewCheerService(iLogger, iUserRepo, iConnectionRepo, iCheerRepo, iPushSender, clockClock)
 	iChallengeService := service.NewChallengeService(iLogger, iUserRepo, iConnectionRepo, iChallengeRepo, iStatsService, iPushSender, clockClock)
+	iClient := NewModelClient(store)
+	iAssistantUsageRepo := repositories.AssistantUsage
+	iAssistantService := service.NewAssistantService(iLogger, store, iClient, iAssistantUsageRepo, clockClock)
 	diAppLogic := &appLogic{
 		logger:     iLogger,
 		config:     store,
@@ -91,6 +95,7 @@ func InitializeApp() (AppInterface, func(), error) {
 		dm:         idmService,
 		cheer:      iCheerService,
 		challenge:  iChallengeService,
+		assistant:  iAssistantService,
 	}
 	return diAppLogic, func() {
 		cleanup()
@@ -99,7 +104,7 @@ func InitializeApp() (AppInterface, func(), error) {
 
 // InitializeTestApp builds the graph from explicit dependencies (in-memory repositories, fake clock,
 // capturing mailer, fake Google verifier) so tests exercise the real services and HTTP layer.
-func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, mailer smtp.IMailer, google drivers.IGoogleVerifier, push drivers.IPushSender, repos *Repositories) (AppInterface, error) {
+func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, mailer smtp.IMailer, google drivers.IGoogleVerifier, push drivers.IPushSender, model llm.IClient, repos *Repositories) (AppInterface, error) {
 	set := ratelimit.NewSet()
 	iUserRepo := repos.Users
 	iMembershipRepo := repos.Memberships
@@ -132,6 +137,8 @@ func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, m
 	idmService := service.NewDMService(log, iUserRepo, iConnectionRepo, iDirectMessageRepo, push, clk)
 	iCheerService := service.NewCheerService(log, iUserRepo, iConnectionRepo, iCheerRepo, push, clk)
 	iChallengeService := service.NewChallengeService(log, iUserRepo, iConnectionRepo, iChallengeRepo, iStatsService, push, clk)
+	iAssistantUsageRepo := repos.AssistantUsage
+	iAssistantService := service.NewAssistantService(log, cfg, model, iAssistantUsageRepo, clk)
 	diAppLogic := &appLogic{
 		logger:     log,
 		config:     cfg,
@@ -153,6 +160,7 @@ func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, m
 		dm:         idmService,
 		cheer:      iCheerService,
 		challenge:  iChallengeService,
+		assistant:  iAssistantService,
 	}
 	return diAppLogic, nil
 }
@@ -160,11 +168,11 @@ func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, m
 // container.go:
 
 // services are shared by the production and the test injector.
-var services = wire.NewSet(service.NewAuthService, service.NewUserService, service.NewHabitService, service.NewDailyLogService, service.NewWorkoutService, service.NewPeriodService, service.NewSettingsService, service.NewSyncService, service.NewStatsService, service.NewProvisionService, service.NewHealthService, service.NewChatService, service.NewConnectionService, service.NewDMService, service.NewCheerService, service.NewChallengeService)
+var services = wire.NewSet(service.NewAuthService, service.NewUserService, service.NewHabitService, service.NewDailyLogService, service.NewWorkoutService, service.NewPeriodService, service.NewSettingsService, service.NewSyncService, service.NewStatsService, service.NewProvisionService, service.NewHealthService, service.NewChatService, service.NewConnectionService, service.NewDMService, service.NewCheerService, service.NewChallengeService, service.NewAssistantService)
 
 var repositoryFields = wire.FieldsOf(new(*Repositories),
 	"Users", "Spaces", "Memberships", "Entities", "Ops", "OTPs", "Sessions", "ChatSessions", "ChatMessages", "Connections", "DMs", "Cheers", "Challenges", "Accounts",
-	"Pinger")
+	"AssistantUsage", "Pinger")
 
 var app = wire.NewSet(ratelimit.NewSet, services,
 	repositoryFields, wire.Struct(new(appLogic), "*"), wire.Bind(new(AppInterface), new(*appLogic)),

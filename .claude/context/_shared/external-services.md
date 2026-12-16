@@ -1,6 +1,6 @@
 # External services and dependencies
 
-The service's runtime external services are MongoDB, SMTP and, for Google sign-in, Google's public signing keys. That key fetch and Expo push (new messages between friends) are its only outbound HTTP calls. AI chat replies come from `bloom-health-task-worker`, which shares the MongoDB database and calls the model provider (Groq); this service holds no model API key.
+The service's runtime external services are MongoDB, SMTP and, for Google sign-in, Google's public signing keys. That key fetch and Expo push (new messages between friends) and the voice assistant's model call (below) are its only outbound HTTP calls. AI chat replies come from `bloom-health-task-worker`, which shares the MongoDB database and calls the model provider (Groq). The service's own `GROQ_API_KEY` is used only by the voice assistant.
 
 ## Runtime services
 | Service | Used for | Code | Configuration |
@@ -65,3 +65,6 @@ The app's fallback URL is `http://localhost:8080`, but this service defaults to 
 
 ## Android App Links
 Shared profile links are `PUBLIC_BASE_URL/u/{code}` (default `https://bloom-health-service.vercel.app`). Android opens them in the app only if `/.well-known/assetlinks.json` on that host lists `com.bloomhealthapp.app` with the release signing certificate's SHA-256 fingerprint: set `ANDROID_CERT_SHA256S` (comma-separated, `AA:BB:…`; Play App Signing's key from the Play Console, plus the upload or debug key for test builds). Until it's set, links open the `/u/{code}` web page. Changing the host means changing the app's `intentFilters` too. `PLAY_STORE_URL` is where that page's "Get Sehmigo" button goes.
+
+## Groq (voice assistant)
+`pkg/infrastructure/transport/llm` calls Groq's OpenAI-compatible API synchronously for `POST /v1/assistant/commands`, unlike Migo chat, which goes through `bloom-health-task-worker`. The wait for the chat queue would make a spoken command feel slow. Settings are in the `assistant` section of `assets/*-config.json`; the key is `GROQ_API_KEY`. The model timeout (9 s) must stay under `constants.RequestTimeout` (12 s). Tests use a fake client, so nothing checks the real model's behaviour.

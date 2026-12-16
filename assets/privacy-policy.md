@@ -1,6 +1,6 @@
 # Sehmigo privacy policy
 
-_Last updated: 21 November 2026_
+_Last updated: 16 December 2026_
 
 Sehmigo helps you build daily habits, log workouts, track your cycle and chat with Migo, an AI assistant. This policy explains what we collect, why, who it goes to and the choices you have.
 
@@ -12,6 +12,7 @@ Sehmigo helps you build daily habits, log workouts, track your cycle and chat wi
 - Period tracker: the period dates you enter, if the tracker is on.
 - Steps: if you turn on Auto-track steps, your daily step totals from Health Connect (Android) or Apple Health (iPhone). If you also allow it, we read your daily active calories burned to show on the home-screen widget. Calories stay on your phone: they are never sent to our servers. We read nothing else.
 - Migo chats: the messages you send to Migo and its replies.
+- Voice assistant: what you say or type to it, as text, to work out the change you asked for. We do not store it.
 - Technical data: sign-in tokens and basic request logs (time, address, errors) that keep the service secure and working.
 
 ## How we use it
@@ -20,6 +21,7 @@ Sehmigo helps you build daily habits, log workouts, track your cycle and chat wi
 - To sign you in with a one-time code sent to your email, or with your Google account if you choose (Android).
 - To fill your Steps habit from your step totals, and to show steps and calories on the home-screen widget.
 - To answer you in Migo.
+- To make the habit changes you ask the voice assistant for.
 - To keep the service secure, fix problems and prevent abuse.
 
 We do not sell your data, show ads, or use your data for advertising or to build profiles about you.
@@ -32,6 +34,14 @@ Sehmigo's use of information received from Health Connect adheres to the Health 
 
 You can turn off Auto-track steps at any time in Settings, or remove the permission in Health Connect or the Health app.
 
+## Voice assistant
+
+The voice assistant is off until you allow it. Your phone's speech service turns your voice into text, and may use its maker's servers to do so (for example Google or Apple). We never receive your audio.
+
+The text of your command is sent to Groq with your habit names, goals, time windows and today's progress. Step totals read from Health Connect or Apple Health, period data, gender, notes and profile details are never included. We keep only a daily count of commands.
+
+Nothing changes until you tap Apply. You can turn the assistant off in Settings.
+
 ## Migo and AI
 
 When you message Migo, the conversation is sent to Groq, an AI provider, to write the reply. Only the chat itself and our fixed instructions are sent, not your name, email or health records.
@@ -43,7 +53,7 @@ Migo's answers can be wrong and aren't medical advice. Talk to a doctor about he
 ## Who else sees your data
 
 - People you share your space with (viewers) can see your habits, progress and steps. They never see your period data.
-- Service providers who run Sehmigo for us: cloud hosting and databases (Vercel, MongoDB Atlas, Google Cloud), email delivery for sign-in codes, and Groq for Migo. They may use the data only to provide their service to us.
+- Service providers who run Sehmigo for us: cloud hosting and databases (Vercel, MongoDB Atlas, Google Cloud), email delivery for sign-in codes, and Groq for Migo and the voice assistant. They may use the data only to provide their service to us.
 - Google, if you sign in with Google: Google confirms your name, email address and account ID to us. We get nothing else from your Google account, such as contacts, files or your password. Google's own privacy policy covers what Google does.
 - Authorities, if the law requires it.
 

@@ -14,21 +14,22 @@ import (
 
 // Repositories bundles every repository plus the health pinger of the selected backend.
 type Repositories struct {
-	Users        mongorepo.IUserRepo
-	Spaces       mongorepo.ISpaceRepo
-	Memberships  mongorepo.IMembershipRepo
-	Entities     mongorepo.IEntityRepo
-	Ops          mongorepo.IOpRepo
-	OTPs         mongorepo.IOTPRepo
-	Sessions     mongorepo.ISessionRepo
-	ChatSessions mongorepo.IChatSessionRepo
-	ChatMessages mongorepo.IChatMessageRepo
-	Connections  mongorepo.IConnectionRepo
-	DMs          mongorepo.IDirectMessageRepo
-	Cheers       mongorepo.ICheerRepo
-	Challenges   mongorepo.IChallengeRepo
-	Accounts     mongorepo.IAccountRepo
-	Pinger       drivers.IPinger
+	Users          mongorepo.IUserRepo
+	Spaces         mongorepo.ISpaceRepo
+	Memberships    mongorepo.IMembershipRepo
+	Entities       mongorepo.IEntityRepo
+	Ops            mongorepo.IOpRepo
+	OTPs           mongorepo.IOTPRepo
+	Sessions       mongorepo.ISessionRepo
+	ChatSessions   mongorepo.IChatSessionRepo
+	ChatMessages   mongorepo.IChatMessageRepo
+	Connections    mongorepo.IConnectionRepo
+	DMs            mongorepo.IDirectMessageRepo
+	Cheers         mongorepo.ICheerRepo
+	Challenges     mongorepo.IChallengeRepo
+	Accounts       mongorepo.IAccountRepo
+	AssistantUsage mongorepo.IAssistantUsageRepo
+	Pinger         drivers.IPinger
 }
 
 // NewMemoryRepositories returns fresh in-memory repositories (tests and STORE=memory).
@@ -36,9 +37,9 @@ func NewMemoryRepositories() *Repositories {
 	r := &Repositories{Users: memory.NewUserRepo(), Spaces: memory.NewSpaceRepo(), Memberships: memory.NewMembershipRepo(),
 		Entities: memory.NewEntityRepo(), Ops: memory.NewOpRepo(), OTPs: memory.NewOTPRepo(), Sessions: memory.NewSessionRepo(),
 		ChatSessions: memory.NewChatSessionRepo(), ChatMessages: memory.NewChatMessageRepo(), Connections: memory.NewConnectionRepo(),
-		DMs: memory.NewDirectMessageRepo(), Cheers: memory.NewCheerRepo(), Challenges: memory.NewChallengeRepo(), Pinger: memory.Pinger{}}
+		DMs: memory.NewDirectMessageRepo(), Cheers: memory.NewCheerRepo(), Challenges: memory.NewChallengeRepo(), AssistantUsage: memory.NewAssistantUsageRepo(), Pinger: memory.Pinger{}}
 	r.Accounts = memory.NewAccountRepo(r.Users, r.Spaces, r.Memberships, r.Entities, r.Ops, r.OTPs, r.Sessions, r.ChatSessions, r.ChatMessages,
-		r.Connections, r.DMs, r.Cheers, r.Challenges)
+		r.Connections, r.DMs, r.Cheers, r.Challenges, r.AssistantUsage)
 	return r
 }
 
@@ -78,11 +79,12 @@ func NewRepositories(cfg *config.Store, log logger.ILogger) (*Repositories, func
 		Memberships: mongorepo.NewMembershipRepo(db, log), Entities: mongorepo.NewEntityRepo(db, log),
 		Ops: mongorepo.NewOpRepo(db, log), OTPs: mongorepo.NewOTPRepo(db, log), Sessions: mongorepo.NewSessionRepo(db, log),
 		ChatSessions: mongorepo.NewChatSessionRepo(db, log), ChatMessages: mongorepo.NewChatMessageRepo(db, log),
-		Connections: mongorepo.NewConnectionRepo(db, log),
-		DMs:         mongorepo.NewDirectMessageRepo(db, log),
-		Cheers:      mongorepo.NewCheerRepo(db, log),
-		Challenges:  mongorepo.NewChallengeRepo(db, log),
-		Accounts:    mongorepo.NewAccountRepo(db, log),
-		Pinger:      db,
+		Connections:    mongorepo.NewConnectionRepo(db, log),
+		DMs:            mongorepo.NewDirectMessageRepo(db, log),
+		Cheers:         mongorepo.NewCheerRepo(db, log),
+		Challenges:     mongorepo.NewChallengeRepo(db, log),
+		Accounts:       mongorepo.NewAccountRepo(db, log),
+		AssistantUsage: mongorepo.NewAssistantUsageRepo(db, log),
+		Pinger:         db,
 	}, cleanup, nil
 }

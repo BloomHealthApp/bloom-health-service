@@ -56,6 +56,8 @@ d.chatSessions.createIndex({ userId: 1, updatedAt: -1 });
 d.chatSessions.createIndex({ deletedAt: 1 }, { expireAfterSeconds: 7 * 24 * 3600 });
 d.chatMessages.createIndex({ sessionId: 1, idx: 1 }, { unique: true });
 d.chatMessages.createIndex({ status: 1, runAt: 1, createdAt: 1 });
+d.assistantUsage.createIndex({ userId: 1 });
+d.assistantUsage.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 d.chatMessages.createIndex({ userId: 1, role: 1, createdAt: 1 });
 
 // Friends: one connection per pair (pairKey is the two user ids sorted), lists by either side, and declined-request

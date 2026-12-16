@@ -154,3 +154,10 @@ Push data for all three pushes ("…is done 🎉" goes to both members when it c
 
 ## Security notes
 No DB URIs/secrets in the app. Access token 15 min (HS256/EdDSA via env key), refresh rotation, rate limits on `/auth/*` (per IP + per email). Logs never contain tokens, OTPs, wellness values, period/gender data or chat text. Chat messages are sent to a third-party model provider (Groq) by the worker; the app never talks to the provider. Period data is stored in the same MongoDB as everything else (not end-to-end encrypted); privacy is enforced by server-side filtering.
+
+## Voice assistant
+Online only, owner only (viewers get `403`). It proposes changes and makes none: the app applies them after the owner taps Apply. Nothing about a command is stored except a per-user daily count.
+`POST /assistant/commands` `{text (1-500 chars), localDate, habits: AssistantHabit[] (max 50), history: [{role: "user"|"assistant", text (1-500)}] (max 6)}` → `200 {reply: string, actions: [{tool, args}]}`.
+`AssistantHabit`: `{id, title, trackingType, target, targetMax|null, targetComparison, unit|null, window: {start, end}|null, todayValue|null, todayStatus ("" when nothing is logged)}`. The app leaves out today's value for step totals read from the phone's health data.
+Tools and `args` (at most 10 actions): `log_habit {habitId, value}`, `skip_habit {habitId}`, `add_water {ml}`, `add_steps {steps}`, `create_habit {title, trackingType, target, targetMax?, unit?, window?, days?, atMost}`, `edit_habit {habitId, title?, target?, targetMax?, unit?, window? (null removes it), days?}`, `archive_habit {habitId}`, `log_workout {type, minutes}`, `set_reminder {key, time?, enabled?}`, `open_screen {screen ("progress"|"calendar"|"habit"|"reminders"), habitId?}`.
+The server drops tool calls with unknown tools, habits or values, and says so in `reply`. Errors: `404` when the server has no model key, `429` past the burst limit or 100 commands per UTC day, `503` when the model fails or times out.

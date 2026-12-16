@@ -129,6 +129,12 @@ func EnsureIndexes(ctx context.Context, db drivers.IMongoDB) error {
 		mongo.IndexModel{Keys: asc("endedAt"), Options: options.Index().SetExpireAfterSeconds(int32(constants.ChallengeEndedRetention.Seconds()))}); err != nil {
 		return err
 	}
+	// A day's assistant count is only needed that day.
+	if err := idx(constants.CollAssistantUsage,
+		mongo.IndexModel{Keys: asc("userId")},
+		mongo.IndexModel{Keys: asc("expiresAt"), Options: options.Index().SetExpireAfterSeconds(0)}); err != nil {
+		return err
+	}
 	// Cheers expire after CheerRetention; the daily cap counts per sender and friend.
 	if err := idx(constants.CollCheers,
 		mongo.IndexModel{Keys: bson.D{{Key: "to", Value: 1}, {Key: "createdAt", Value: -1}}},
