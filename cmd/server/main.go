@@ -1,4 +1,4 @@
-// Command http-server runs the Bloom Health REST + sync API.
+// Command http-server runs the Sehmigo REST + sync API.
 package main
 
 import (

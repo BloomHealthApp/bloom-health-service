@@ -1,7 +1,7 @@
 # IChatService (`chat-service.go`)
 
 ## Purpose
-The AI chat ("Bloomy") API. It stores turns and enqueues a pending assistant message; it never calls a model. `bloom-health-task-worker` (separate repo) claims, answers and settles those messages. Shared shapes and lifecycle: `docs/chat-contract.md`.
+The AI chat ("Migo") API. It stores turns and enqueues a pending assistant message; it never calls a model. `bloom-health-task-worker` (separate repo) claims, answers and settles those messages. Shared shapes and lifecycle: `docs/chat-contract.md`.
 
 ## Rules
 - Every lookup is scoped to `actor.User.ID`; another user's session is 404, never 403.
