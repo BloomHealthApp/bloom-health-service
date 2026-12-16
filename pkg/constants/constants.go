@@ -73,6 +73,10 @@ const (
 	MaxChallengesListed = 20
 	// MaxAssistantActions caps the changes one spoken command can propose.
 	MaxAssistantActions = 10
+	// AssistantCommandWait is how long a command may stay unanswered; the worker claims nothing older.
+	AssistantCommandWait = 30 * time.Second
+	// AssistantCommandRetention is how long a queued command, with its text, is kept.
+	AssistantCommandRetention = 10 * time.Minute
 )
 
 // Request header names understood by the generic-request-info middleware.
@@ -121,4 +125,6 @@ const (
 	CollCheers         = "cheers"
 	CollChallenges     = "challenges"
 	CollAssistantUsage = "assistantUsage"
+	// CollAssistantCommands is the queue shared with bloom-health-task-worker.
+	CollAssistantCommands = "assistantCommands"
 )

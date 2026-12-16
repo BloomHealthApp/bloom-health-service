@@ -5,7 +5,7 @@
 //   mongosh "$MONGODB_URI" --file ddl/mongodb/indexes.js
 //
 // Collections: users, memberships, sharedSpaces, habits, dailyHabitLogs, workoutSessions, settings, periods,
-// appliedOperations, otpChallenges, refreshSessions, counters (per-space sync sequence), chatSessions, chatMessages,
+// appliedOperations, otpChallenges, refreshSessions, counters (per-space sync sequence), chatSessions, chatMessages, assistantCommands,
 // connections.
 // Writes use single-document compare-and-swap on `version`; no multi-document transactions are needed.
 
@@ -58,6 +58,9 @@ d.chatMessages.createIndex({ sessionId: 1, idx: 1 }, { unique: true });
 d.chatMessages.createIndex({ status: 1, runAt: 1, createdAt: 1 });
 d.assistantUsage.createIndex({ userId: 1 });
 d.assistantUsage.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+d.assistantCommands.createIndex({ status: 1, runAt: 1, createdAt: 1 });
+d.assistantCommands.createIndex({ userId: 1 });
+d.assistantCommands.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 d.chatMessages.createIndex({ userId: 1, role: 1, createdAt: 1 });
 
 // Friends: one connection per pair (pairKey is the two user ids sorted), lists by either side, and declined-request

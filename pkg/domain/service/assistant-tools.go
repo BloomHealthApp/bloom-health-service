@@ -8,16 +8,29 @@ import (
 
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/dto/request"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/dto/response"
-	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/transport/llm"
+	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/models/dao"
 )
 
 type schema = map[string]any
 
-func tool(name, description string, props schema, required ...string) llm.Tool {
+// modelTool is one entry of an OpenAI-compatible tool list.
+type modelTool struct {
+	Type     string        `json:"type"`
+	Function modelFunction `json:"function"`
+}
+
+// modelFunction describes a callable tool; Parameters is a JSON schema.
+type modelFunction struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Parameters  schema `json:"parameters"`
+}
+
+func tool(name, description string, props schema, required ...string) modelTool {
 	if required == nil {
 		required = []string{}
 	}
-	return llm.Tool{Type: "function", Function: llm.Function{Name: name, Description: description,
+	return modelTool{Type: "function", Function: modelFunction{Name: name, Description: description,
 		Parameters: schema{"type": "object", "properties": props, "required": required, "additionalProperties": false}}}
 }
 
@@ -60,7 +73,7 @@ func editProps() schema {
 	return p
 }
 
-var assistantTools = []llm.Tool{
+var assistantTools = []modelTool{
 	tool("log_habit", "Set today's value of a habit (replaces it).", schema{"habitId": str("id from the list"),
 		"value": num("yes/no: 1 done, 0 not done; quantity: amount; duration: minutes"), "time": str("timeOfDay habits only: when it happened, 24h HH:mm")}, "habitId"),
 	tool("skip_habit", "Skip a habit for today.", schema{"habitId": str("id from the list")}, "habitId"),
@@ -122,7 +135,7 @@ func isOneOf(s string, list []string) bool {
 
 // parseAssistantAction checks a model's tool call against the habits it was given. Anything it can't vouch
 // for is refused, so the app only ever sees well-formed actions.
-func parseAssistantAction(call llm.ToolCall, habits []request.AssistantHabit) (response.AssistantAction, bool) {
+func parseAssistantAction(call dao.AssistantToolCall, habits []request.AssistantHabit) (response.AssistantAction, bool) {
 	none := response.AssistantAction{}
 	var a toolArgs
 	if err := json.Unmarshal([]byte(call.Arguments), &a); err != nil {

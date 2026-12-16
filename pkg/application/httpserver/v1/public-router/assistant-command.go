@@ -10,8 +10,7 @@ import (
 	"github.com/BloomHealthApp/bloom-health-service/pkg/utils"
 )
 
-// HandleAssistantCommand is POST /v1/assistant/commands: the changes a spoken or typed command asks for.
-// Nothing is changed here; the app applies them after the owner confirms.
+// HandleAssistantCommand is POST /v1/assistant/commands: it queues a spoken or typed command for the worker.
 func HandleAssistantCommand(c *gin.Context) {
 	ctx := c.Request.Context()
 	var req request.AssistantCommandReq
@@ -23,7 +22,19 @@ func HandleAssistantCommand(c *gin.Context) {
 		utils.RespondError(c, herr)
 		return
 	}
-	resp, herr := di.AppLogic.GetAssistantService().Command(ctx, utils.GetActor(ctx), &req)
+	resp, herr := di.AppLogic.GetAssistantService().Submit(ctx, utils.GetActor(ctx), &req)
+	if herr != nil {
+		utils.RespondError(c, herr)
+		return
+	}
+	c.JSON(http.StatusAccepted, resp)
+}
+
+// HandleGetAssistantCommand is GET /v1/assistant/commands/:id: the changes the command asks for, once
+// answered. Nothing is changed here; the app applies them after the owner confirms.
+func HandleGetAssistantCommand(c *gin.Context) {
+	ctx := c.Request.Context()
+	resp, herr := di.AppLogic.GetAssistantService().Result(ctx, utils.GetActor(ctx), c.Param("id"))
 	if herr != nil {
 		utils.RespondError(c, herr)
 		return

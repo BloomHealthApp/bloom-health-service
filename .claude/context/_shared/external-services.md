@@ -1,6 +1,6 @@
 # External services and dependencies
 
-The service's runtime external services are MongoDB, SMTP and, for Google sign-in, Google's public signing keys. That key fetch and Expo push (new messages between friends) and the voice assistant's model call (below) are its only outbound HTTP calls. AI chat replies come from `bloom-health-task-worker`, which shares the MongoDB database and calls the model provider (Groq). The service's own `GROQ_API_KEY` is used only by the voice assistant.
+The service's runtime external services are MongoDB, SMTP and, for Google sign-in, Google's public signing keys. That key fetch and Expo push (new messages between friends) are its only outbound HTTP calls. AI chat replies and voice assistant answers come from `bloom-health-task-worker`, which shares the MongoDB database and calls the model provider (Groq).
 
 ## Runtime services
 | Service | Used for | Code | Configuration |
@@ -15,7 +15,7 @@ The service's runtime external services are MongoDB, SMTP and, for Google sign-i
 - **Startup:** the service connects and pings, then runs `EnsureIndexes` in the background, so a cold start on Vercel doesn't make its first request wait for every index check. It logs `mongo connected` and `indexes ensured` with their `ms`, which shows cold-start cost in Vercel's logs. It needs `createIndex` rights, or see `ddl/mongodb/indexes.js`. On a brand-new database the unique indexes appear a moment after startup; provision with `indexes.js` first if that matters.
 - **Access:** use a dedicated `readWrite` user on this database only, and restrict Atlas Network Access to the host's egress IPs.
 - **Automatic expiry (TTL indexes):** `appliedOperations` after 60 days, plus `otpChallenges` and `refreshSessions` at `expiresAt`.
-- **Collections:** `users`, `sharedSpaces`, `memberships`, `habits`, `dailyHabitLogs`, `workoutSessions`, `settings`, `periods`, `appliedOperations`, `otpChallenges`, `refreshSessions`, `counters`, `chatSessions`, `chatMessages` (the last two are shared with bloom-health-task-worker, see `docs/chat-contract.md`).
+- **Collections:** `users`, `sharedSpaces`, `memberships`, `habits`, `dailyHabitLogs`, `workoutSessions`, `settings`, `periods`, `appliedOperations`, `otpChallenges`, `refreshSessions`, `counters`, `chatSessions`, `chatMessages`, `assistantUsage`, `assistantCommands` (chat and `assistantCommands` are shared with bloom-health-task-worker, see its contracts in `docs/`).
 - **Names:** the database (`bubu_bloom`) keeps an older project name. Renaming it isn't cosmetic: it would point the service at a different database. The JWT issuer is `bloom-health`; changing it invalidates current access tokens, but not refresh tokens.
 - **Testing:** see `_shared/testing-limits.md`.
 
@@ -28,7 +28,7 @@ The service's runtime external services are MongoDB, SMTP and, for Google sign-i
 ## Sibling services
 | Service | Notes |
 |---|---|
-| `bloom-health-task-worker` | Separate repo. Claims pending `chatMessages`, calls Groq (`openai/gpt-oss-120b`, free tier) with `GROQ_API_KEY`, and settles them. Must use the same database and the same `chat.models` catalogue. Contract: `docs/chat-contract.md`. Runs on a Google Cloud e2-micro VM under systemd, deployed from its `v*` tags (its `deploy/gcp/README.md`). |
+| `bloom-health-task-worker` | Separate repo. Claims pending `chatMessages` and `assistantCommands`, calls Groq (`openai/gpt-oss-120b`, free tier) with `GROQ_API_KEY`, and settles them. Must use the same database and the same `chat.models` catalogue. Contracts: `docs/chat-contract.md`, `docs/assistant-contract.md`. Runs on a Google Cloud e2-micro VM under systemd, deployed from its `v*` tags (its `deploy/gcp/README.md`). |
 
 ## Clients
 | Client | Notes |
@@ -65,6 +65,3 @@ The app's fallback URL is `http://localhost:8080`, but this service defaults to 
 
 ## Android App Links
 Shared profile links are `PUBLIC_BASE_URL/u/{code}` (default `https://bloom-health-service.vercel.app`). Android opens them in the app only if `/.well-known/assetlinks.json` on that host lists `com.bloomhealthapp.app` with the release signing certificate's SHA-256 fingerprint: set `ANDROID_CERT_SHA256S` (comma-separated, `AA:BB:…`; Play App Signing's key from the Play Console, plus the upload or debug key for test builds). Until it's set, links open the `/u/{code}` web page. Changing the host means changing the app's `intentFilters` too. `PLAY_STORE_URL` is where that page's "Get Sehmigo" button goes.
-
-## Groq (voice assistant)
-`pkg/infrastructure/transport/llm` calls Groq's OpenAI-compatible API synchronously for `POST /v1/assistant/commands`, unlike Migo chat, which goes through `bloom-health-task-worker`. The wait for the chat queue would make a spoken command feel slow. Settings are in the `assistant` section of `assets/*-config.json`; the key is `GROQ_API_KEY`. The model timeout (9 s) must stay under `constants.RequestTimeout` (12 s). Tests use a fake client, so nothing checks the real model's behaviour.

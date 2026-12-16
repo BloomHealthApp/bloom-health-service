@@ -34,7 +34,6 @@ type env struct {
 	clock  *clock.Fake
 	google *fakeGoogle
 	push   *fakePush
-	model  *fakeModel
 	cfg    *config.Store
 }
 
@@ -78,9 +77,8 @@ func setup(t *testing.T) *env {
 	mailer := &smtp.CaptureMailer{}
 	google := &fakeGoogle{ids: map[string]*drivers.GoogleIdentity{}}
 	push := &fakePush{unregistered: map[string]bool{}}
-	model := &fakeModel{}
-	cfg.Assistant = config.AssistantConfig{APIKey: "test-key", DailyCap: 3}.WithDefaults()
-	app, err := di.InitializeTestApp(cfg, logger.NewDiscard(), clk, mailer, google, push, model, repos)
+	cfg.Assistant = config.AssistantConfig{Enabled: true, DailyCap: 3}.WithDefaults()
+	app, err := di.InitializeTestApp(cfg, logger.NewDiscard(), clk, mailer, google, push, repos)
 	require.NoError(t, err)
 	di.AppLogic = app
 
@@ -94,7 +92,7 @@ func setup(t *testing.T) *env {
 
 	srv := httptest.NewServer(httpserver.NewRouter())
 	t.Cleanup(srv.Close)
-	return &env{t: t, repos: repos, srv: srv, mail: mailer, clock: clk, google: google, push: push, model: model, cfg: cfg}
+	return &env{t: t, repos: repos, srv: srv, mail: mailer, clock: clk, google: google, push: push, cfg: cfg}
 }
 
 var codeRe = regexp.MustCompile(`\b(\d{6})\b`)
