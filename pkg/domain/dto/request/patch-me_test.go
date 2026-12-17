@@ -46,7 +46,7 @@ func TestPatchMeAvatarValidate(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(body), &r), body)
 		require.Nil(t, r.Validate(), body)
 	}
-	bad := []string{`{"avatar":""}`, `{"avatar":"bubu-00"}`, `{"avatar":"bubu-31"}`, `{"avatar":"Migo-01"}`, `{"avatar":"bubu-01 "}`,
+	bad := []string{`{"avatar":""}`, `{"avatar":"bubu-00"}`, `{"avatar":"bubu-31"}`, `{"avatar":"Lily-01"}`, `{"avatar":"bubu-01 "}`,
 		`{"avatar":"https://x/y.png"}`, `{"avatar":"` + strings.Repeat("a", 500) + `"}`}
 	for _, body := range bad {
 		var r PatchMeReq

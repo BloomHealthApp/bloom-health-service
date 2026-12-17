@@ -32,16 +32,16 @@ func HandleGetPublicProfilePage(c *gin.Context) {
 }
 
 func renderProfilePage(card *bo.PublicCard, appURL, storeURL string) string {
-	title, body := "This link isn't active", `<p class="muted">Ask for a new link to their Sehmigo profile.</p>`
-	actions := `<a class="btn" href="` + html.EscapeString(storeURL) + `">Get Sehmigo</a>`
+	title, body := "This link isn't active", `<p class="muted">Ask for a new link to their LittleBy profile.</p>`
+	actions := `<a class="btn" href="` + html.EscapeString(storeURL) + `">Get LittleBy</a>`
 	if card != nil {
 		name := html.EscapeString(card.FirstName)
-		title = name + " on Sehmigo"
+		title = name + " on LittleBy"
 		body = `<div class="avatar" aria-hidden="true">` + html.EscapeString(card.Initial) + `</div>
 <h1>` + name + `</h1>
-<p class="muted">` + name + ` would like to be friends on Sehmigo. Open the app to see their profile and add them.</p>`
-		actions = `<a class="btn" href="` + html.EscapeString(appURL) + `">Open in Sehmigo</a>
-<a class="btn secondary" href="` + html.EscapeString(storeURL) + `">Get Sehmigo</a>`
+<p class="muted">` + name + ` would like to be friends on LittleBy. Open the app to see their profile and add them.</p>`
+		actions = `<a class="btn" href="` + html.EscapeString(appURL) + `">Open in LittleBy</a>
+<a class="btn secondary" href="` + html.EscapeString(storeURL) + `">Get LittleBy</a>`
 	}
 	if card == nil {
 		body = `<h1>` + html.EscapeString(title) + `</h1>` + body

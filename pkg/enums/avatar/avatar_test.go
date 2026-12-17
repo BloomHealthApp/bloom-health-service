@@ -18,7 +18,7 @@ func TestAll(t *testing.T) {
 }
 
 func TestIsValid(t *testing.T) {
-	for _, s := range []string{"", "bubu-00", "bubu-31", "bubu-1", "bubu-001", "BUBU-01", "Migo-01", " bubu-01", "bubu-01 ", "bubu-01\n",
+	for _, s := range []string{"", "bubu-00", "bubu-31", "bubu-1", "bubu-001", "BUBU-01", "Lily-01", " bubu-01", "bubu-01 ", "bubu-01\n",
 		"bubu_01", "bubu-0١", "http://evil/x.png", "evil", strings.Repeat("a", 500)} {
 		assert.False(t, IsValid(s), "%q", s)
 	}

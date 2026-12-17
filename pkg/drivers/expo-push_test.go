@@ -20,7 +20,7 @@ func TestExpoPushSendsAndReportsUnregisteredTokens(t *testing.T) {
 	}))
 	defer srv.Close()
 	s := &expoPushSender{url: srv.URL, token: "tok", client: srv.Client()}
-	res, err := s.Send(context.Background(), []PushMessage{{To: "ExponentPushToken[a]", Title: "Sehmigo", Body: "Riya sent you a message"}, {To: "ExponentPushToken[b]"}})
+	res, err := s.Send(context.Background(), []PushMessage{{To: "ExponentPushToken[a]", Title: "LittleBy", Body: "Riya sent you a message"}, {To: "ExponentPushToken[b]"}})
 	require.NoError(t, err)
 	require.Equal(t, "Bearer tok", auth)
 	require.Len(t, got, 2)
