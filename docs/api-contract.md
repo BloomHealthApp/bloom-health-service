@@ -1,4 +1,4 @@
-# Sehmigo API Contract v1
+# LittleBy API Contract v1
 
 Single source of truth for `bloom-health-service` (Go) and `bloom-health-app` (Expo/TS).
 Base URL: `EXPO_PUBLIC_API_BASE_URL` (no trailing slash). All paths prefixed `/v1`. JSON only, `camelCase`, UTF-8.
@@ -95,7 +95,7 @@ Viewer freshness: pull on app foreground, tab focus, pull-to-refresh, and every 
 
 Client retry: exponential backoff 2s→5min with jitter on network/5xx; never retry `rejected`; mark `failed` after 8 attempts (user can retry manually). Status chip: `synced | pending(n) | failed(n) | offline`.
 
-## Chat (Migo, the AI assistant)
+## Chat (Lily AI, the AI assistant)
 Online only: these endpoints do not go through sync. Any role may chat; every session is private to the user who created it (other users, including the owner/viewer of the same space, get `404`). v1 sends only the conversation to the model, never habits, logs, workouts, periods or profile data.
 `ChatModel`: `{id, label, vendor, default (bool)}`. `ChatSession`: `{id, title, modelId, contextScopes ([], reserved), pendingMessageId (string|null: the assistant message being answered), createdAt, updatedAt}`.
 `ChatMessage`: `{id, sessionId, idx (int, 0-based, ascending), role ("user"|"assistant"), content, status ("pending"|"succeeded"|"failed"), modelId, errorCode (string|null), createdAt, updatedAt}`.
@@ -118,7 +118,7 @@ Online only, like Chat. Any role. You can only send someone a friend request thr
 - `DELETE /connections/{id}` → `204`: unfriend (either side) or withdraw your own pending request. The addressee of a pending request declines instead (`404` here).
 - `GET /profiles/{userId}` → `PublicProfile` with stats, for a friend or yourself; `404` for anyone else.
 - `GET /profiles/{userId}/activity` → `{days: [{date, level}], todayHabits: [{title, icon, done}]}`, for a friend or yourself; `404` for anyone else. `days` covers the last 53 weeks in the owner's timezone and lists only days with progress (`level` 1-4, the app's heat buckets); every other day is 0. No rest-day flag, percentages or log values. Both lists are empty for an account without a space of its own.
-- Public (no token): `GET /u/{code}` is an HTML page with the first name and an initial only, "Open in Sehmigo" (`bloomhealth://u/{code}`) and "Get Sehmigo" buttons, `noindex`, rate limited per IP; an inactive link gets one generic `404` page. `GET /.well-known/assetlinks.json` lists the Android app for App Links.
+- Public (no token): `GET /u/{code}` is an HTML page with the first name and an initial only, "Open in LittleBy" (`bloomhealth://u/{code}`) and "Get LittleBy" buttons, `noindex`, rate limited per IP; an inactive link gets one generic `404` page. `GET /.well-known/assetlinks.json` lists the Android app for App Links.
 - Erasing an account removes its link code, requests and friendships, its chats with friends (both sides' messages), the cheers it sent and received, the challenges it was in, and its push tokens.
 
 ## Messages (friends only)

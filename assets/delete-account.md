@@ -1,12 +1,12 @@
-# Delete your Sehmigo account
+# Delete your LittleBy account
 
-_App: Sehmigo · Developer: BloomHealth · Last updated: 7 November 2026_
+_App: LittleBy · Developer: BloomHealth · Last updated: 7 November 2026_
 
-You can delete your Sehmigo account and all its data at any time.
+You can delete your LittleBy account and all its data at any time.
 
 ## How to delete your account
 
-- Step 1: Open the Sehmigo app and sign in.
+- Step 1: Open the LittleBy app and sign in.
 - Step 2: Go to Profile → Settings → Delete account.
 - Step 3: Read what will be erased, tap Delete my account, then confirm.
 
@@ -24,7 +24,7 @@ Can't use the app? Email support.bloomhealth@gmail.com from the email address yo
 - Your habits, daily progress and streaks
 - Your workouts and step totals
 - Your period tracker data
-- Your Migo chats
+- Your Lily AI chats
 - Your sign-in sessions and any pending sign-in codes
 
 The copy of your data on your phone is erased when you sign out, which happens automatically when you delete your account.

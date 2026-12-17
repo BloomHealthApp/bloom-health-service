@@ -60,7 +60,7 @@ func pushToUser(ctx context.Context, log logger.ILogger, users mongorepo.IUserRe
 	}
 	msgs := make([]drivers.PushMessage, 0, len(to.PushTokens))
 	for _, t := range to.PushTokens {
-		msgs = append(msgs, drivers.PushMessage{To: t.Token, Title: "Sehmigo", Body: body, Data: data, ChannelID: "messages", Sound: "default"})
+		msgs = append(msgs, drivers.PushMessage{To: t.Token, Title: "LittleBy", Body: body, Data: data, ChannelID: "messages", Sound: "default"})
 	}
 	pctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
