@@ -3,12 +3,14 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/BloomHealthApp/bloom-health-service/pkg/constants"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/bo"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/dto/request"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/models/dao"
@@ -18,6 +20,7 @@ import (
 	apperrors "github.com/BloomHealthApp/bloom-health-service/pkg/errors"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/mongorepo"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/logger"
+	"github.com/BloomHealthApp/bloom-health-service/pkg/utils"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/utils/clock"
 )
 
@@ -232,4 +235,68 @@ func TestPullPaginatesByCursor(t *testing.T) {
 	require.True(t, resp.HasMore)
 	require.Len(t, resp.Changes["habits"], 2)
 	require.Equal(t, "czoy", resp.Cursor) // base64url("s:2")
+}
+
+func TestPullHoldsCursorBeforeAFreshGap(t *testing.T) {
+	now := time.Now()
+	row := func(seq int64, typ string, takenAgo time.Duration) dao.Entity {
+		e := *habitEntity(1, now)
+		e.ID, e.Type, e.Seq = fmt.Sprintf("e%d", seq), typ, seq
+		if takenAgo >= 0 {
+			e.SeqAt = now.Add(-takenAgo)
+		}
+		return e
+	}
+	old := time.Hour
+	fresh := 2 * time.Second
+	legacy := time.Duration(-1) // no seqAt stored
+	tests := []struct {
+		name       string
+		after      int64
+		rows       []dao.Entity
+		role       userrole.Role
+		limit      int // 0: one per row
+		wantCursor int64
+		wantSent   int
+		wantMore   bool
+	}{
+		{name: "no gap advances to the last row", after: 4, rows: []dao.Entity{row(5, entitytype.Habit, fresh), row(6, entitytype.Habit, fresh)}, wantCursor: 6, wantSent: 2},
+		{name: "a gap before a fresh row holds the cursor but still sends every row", after: 4,
+			rows: []dao.Entity{row(5, entitytype.Habit, old), row(7, entitytype.Habit, fresh), row(8, entitytype.Habit, fresh)}, wantCursor: 5, wantSent: 3},
+		{name: "a gap right after the cursor holds it in place", after: 4,
+			rows: []dao.Entity{row(6, entitytype.Habit, fresh)}, wantCursor: 4, wantSent: 1},
+		{name: "an old gap (overwritten or failed seq) is skipped", after: 4,
+			rows: []dao.Entity{row(7, entitytype.Habit, constants.SyncSettleWindow+time.Second), row(9, entitytype.Habit, old)}, wantCursor: 9, wantSent: 2},
+		{name: "rows saved before seqAt existed never hold the cursor", after: 0,
+			rows: []dao.Entity{row(3, entitytype.Habit, legacy), row(10, entitytype.Habit, legacy)}, wantCursor: 10, wantSent: 2},
+		{name: "viewer: filtered period rows still advance the cursor", after: 0, role: userrole.Viewer,
+			rows: []dao.Entity{row(1, entitytype.Period, old), row(2, entitytype.Habit, old)}, wantCursor: 2, wantSent: 1},
+		{name: "a held cursor on a full page reports no more pages", after: 0, limit: 2,
+			rows: []dao.Entity{row(1, entitytype.Habit, old), row(3, entitytype.Habit, fresh), row(4, entitytype.Habit, fresh)}, wantCursor: 1, wantSent: 2},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			limit := tc.limit
+			if limit == 0 {
+				limit = len(tc.rows)
+			}
+			svc, _ := createSyncService(ctrl, func(m *syncMocks) {
+				m.entities.EXPECT().Changes(gomock.Any(), "space1", tc.after, limit+1).Return(tc.rows, nil)
+			})
+			role := tc.role
+			if role == "" {
+				role = userrole.Owner
+			}
+			resp, herr := svc.Pull(context.Background(), actorWithRole(role), &request.SyncPullReq{After: tc.after, Limit: limit})
+			require.Nil(t, herr)
+			require.Equal(t, utils.EncodeCursor(tc.wantCursor), resp.Cursor)
+			sent := 0
+			for _, list := range resp.Changes {
+				sent += len(list)
+			}
+			require.Equal(t, tc.wantSent, sent)
+			require.Equal(t, tc.wantMore, resp.HasMore)
+		})
+	}
 }

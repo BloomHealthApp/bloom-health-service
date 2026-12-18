@@ -22,14 +22,22 @@ const (
 
 	AccessTokenTTL  = 15 * time.Minute
 	RefreshTokenTTL = 30 * 24 * time.Hour
-	OTPTTL          = 10 * time.Minute
-	OTPMaxAttempts  = 5
+	// RefreshReuseGrace is how long a just-rotated refresh token still works, for a phone that never got the reply.
+	RefreshReuseGrace = 60 * time.Second
+	OTPTTL            = 10 * time.Minute
+	OTPMaxAttempts    = 5
+	// AuthMaxFailures wrong codes for one account within AuthFailureWindow lock its sign-in, on every instance.
+	AuthMaxFailures   = 10
+	AuthFailureWindow = time.Hour
 
 	MaxSyncOperations = 100
 	MaxRangeDays      = 366
 	DefaultPullLimit  = 500
-	MaxPullLimit      = 1000
-	OpRetention       = 60 * 24 * time.Hour
+	// SyncSettleWindow is how long after a seq is taken its write may still land (RequestTimeout plus margin). A pull
+	// never moves its cursor past a missing seq that could still be written.
+	SyncSettleWindow = 30 * time.Second
+	MaxPullLimit     = 1000
+	OpRetention      = 60 * 24 * time.Hour
 	// DeletedChatRetention is how long a deleted chat session's empty tombstone is kept before MongoDB's TTL removes it.
 	DeletedChatRetention = 7 * 24 * time.Hour
 	// AccountDeletionGrace is how long a deleted account stays locked and restorable before it is erased.
@@ -116,6 +124,8 @@ const (
 	CollOTP         = "otpChallenges"
 	CollSessions    = "refreshSessions"
 	CollCounters    = "counters"
+	// CollAuthFailures counts wrong sign-in codes per hashed email; documents expire at expiresAt.
+	CollAuthFailures = "authFailures"
 	// Chat collections are shared with bloom-health-task-worker (docs/chat-contract.md).
 	CollChatSessions   = "chatSessions"
 	CollChatMessages   = "chatMessages"

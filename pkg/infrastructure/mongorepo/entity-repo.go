@@ -52,6 +52,7 @@ type entityDoc struct {
 	SpaceID   string     `bson:"spaceId"`
 	Version   int        `bson:"version"`
 	Seq       int64      `bson:"seq"`
+	SeqAt     time.Time  `bson:"seqAt,omitempty"`
 	CreatedAt time.Time  `bson:"createdAt"`
 	UpdatedAt time.Time  `bson:"updatedAt"`
 	DeletedAt *time.Time `bson:"deletedAt"`
@@ -60,8 +61,8 @@ type entityDoc struct {
 
 func docID(space, id string) string { return space + "/" + id }
 
-func toDoc(e *dao.Entity, seq int64) entityDoc {
-	return entityDoc{ID: docID(e.SpaceID, e.ID), EID: e.ID, SpaceID: e.SpaceID, Version: e.Version, Seq: seq,
+func toDoc(e *dao.Entity, seq int64, seqAt time.Time) entityDoc {
+	return entityDoc{ID: docID(e.SpaceID, e.ID), EID: e.ID, SpaceID: e.SpaceID, Version: e.Version, Seq: seq, SeqAt: seqAt,
 		CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt, DeletedAt: e.DeletedAt, Data: bson.M(e.Data)}
 }
 
@@ -80,7 +81,7 @@ func (d entityDoc) model(typ string) (*dao.Entity, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &dao.Entity{ID: d.EID, Type: typ, SpaceID: d.SpaceID, Version: d.Version, Seq: d.Seq,
+	return &dao.Entity{ID: d.EID, Type: typ, SpaceID: d.SpaceID, Version: d.Version, Seq: d.Seq, SeqAt: d.SeqAt,
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, DeletedAt: d.DeletedAt, Data: data}, nil
 }
 
@@ -167,7 +168,9 @@ func (r *entityRepo) Save(ctx context.Context, e *dao.Entity) error {
 	if err != nil {
 		return err
 	}
-	doc := toDoc(e, seq)
+	// Taken after the seq, so every lower seq was taken before this time (sync-service Pull relies on it).
+	seqAt := time.Now().UTC()
+	doc := toDoc(e, seq, seqAt)
 	if e.Version == 1 {
 		if _, err := c.InsertOne(ctx, doc); err != nil {
 			if isDup(err) {
@@ -188,6 +191,7 @@ func (r *entityRepo) Save(ctx context.Context, e *dao.Entity) error {
 		}
 	}
 	e.Seq = seq
+	e.SeqAt = seqAt
 	return nil
 }
 

@@ -14,8 +14,8 @@ The service's runtime external services are MongoDB, SMTP and, for Google sign-i
 - **Writes:** no multi-document transactions. Writes are single-document compare-and-swap on `version`, so any Atlas tier works.
 - **Startup:** the service connects and pings, then runs `EnsureIndexes` in the background, so a cold start on Vercel doesn't make its first request wait for every index check. It logs `mongo connected` and `indexes ensured` with their `ms`, which shows cold-start cost in Vercel's logs. It needs `createIndex` rights, or see `ddl/mongodb/indexes.js`. On a brand-new database the unique indexes appear a moment after startup; provision with `indexes.js` first if that matters.
 - **Access:** use a dedicated `readWrite` user on this database only, and restrict Atlas Network Access to the host's egress IPs.
-- **Automatic expiry (TTL indexes):** `appliedOperations` after 60 days, plus `otpChallenges` and `refreshSessions` at `expiresAt`.
-- **Collections:** `users`, `sharedSpaces`, `memberships`, `habits`, `dailyHabitLogs`, `workoutSessions`, `settings`, `periods`, `appliedOperations`, `otpChallenges`, `refreshSessions`, `counters`, `chatSessions`, `chatMessages`, `assistantUsage`, `assistantCommands` (chat and `assistantCommands` are shared with bloom-health-task-worker, see its contracts in `docs/`).
+- **Automatic expiry (TTL indexes):** `appliedOperations` after 60 days, plus `otpChallenges`, `authFailures` and `refreshSessions` at `expiresAt`.
+- **Collections:** `users`, `sharedSpaces`, `memberships`, `habits`, `dailyHabitLogs`, `workoutSessions`, `settings`, `periods`, `appliedOperations`, `otpChallenges`, `authFailures`, `refreshSessions`, `counters`, `chatSessions`, `chatMessages`, `assistantUsage`, `assistantCommands` (chat and `assistantCommands` are shared with bloom-health-task-worker, see its contracts in `docs/`).
 - **Names:** the database (`bubu_bloom`) keeps an older project name. Renaming it isn't cosmetic: it would point the service at a different database. The JWT issuer is `bloom-health`; changing it invalidates current access tokens, but not refresh tokens.
 - **Testing:** see `_shared/testing-limits.md`.
 
@@ -57,7 +57,7 @@ The app's fallback URL is `http://localhost:8080`, but this service defaults to 
 | `golang/mock`, `stretchr/testify` | Tests |
 
 ## Known issues
-- Rate limiters are in-process (`pkg/utils/ratelimit`). Each running instance has its own counts, and a restart clears them.
+- Rate limiters are in-process (`pkg/utils/ratelimit`). Each running instance has its own counts, and a restart clears them. The one shared limit is the per-account wrong-code lock in `authFailures`.
 - **Account purge trigger:** bloom-health-task-worker calls `POST /internal/accounts/purge-deleted` daily at 10:00 IST with `Authorization: Bearer $INTERNAL_API_SECRET` (`docs/account-deletion-contract.md`). The erase itself runs here (`PurgeDue`). `authService.eraseIfOverdue` covers a late or missed call at sign-in.
 
 ## MongoDB client on Vercel

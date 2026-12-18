@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/BloomHealthApp/bloom-health-service/config"
+	"github.com/BloomHealthApp/bloom-health-service/pkg/constants"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/bo"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/dto/request"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/models/dao"
@@ -19,6 +20,7 @@ import (
 	"github.com/BloomHealthApp/bloom-health-service/pkg/enums/userrole"
 	apperrors "github.com/BloomHealthApp/bloom-health-service/pkg/errors"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/mongorepo"
+	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/mongorepo/memory"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/infrastructure/transport/smtp"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/logger"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/utils/clock"
@@ -32,6 +34,7 @@ type authMocks struct {
 	accounts    *mongorepo.MockIAccountRepo
 	otps        *mongorepo.MockIOTPRepo
 	sessions    *mongorepo.MockISessionRepo
+	failures    mongorepo.IAuthFailureRepo // in-memory fake, so tests count real failures
 	mailer      *smtp.CaptureMailer
 	provision   *MockIProvisionService
 	google      *drivers.MockIGoogleVerifier
@@ -44,13 +47,13 @@ func createAuthService(ctrl *gomock.Controller, setup func(m *authMocks)) (IAuth
 		users: mongorepo.NewMockIUserRepo(ctrl), memberships: mongorepo.NewMockIMembershipRepo(ctrl),
 		accounts: mongorepo.NewMockIAccountRepo(ctrl), otps: mongorepo.NewMockIOTPRepo(ctrl), sessions: mongorepo.NewMockISessionRepo(ctrl),
 		mailer: &smtp.CaptureMailer{}, provision: NewMockIProvisionService(ctrl), google: drivers.NewMockIGoogleVerifier(ctrl),
-		clock: clock.NewFake(),
+		failures: memory.NewAuthFailureRepo(), clock: clock.NewFake(),
 	}
 	if setup != nil {
 		setup(m)
 	}
 	cfg := &config.Store{AccessSecret: testSecret, Issuer: "unit", OTPResendAfter: 30 * time.Second}
-	return NewAuthService(logger.NewDiscard(), cfg, m.users, m.memberships, m.accounts, m.otps, m.sessions, m.mailer, m.provision, m.google, m.clock), m
+	return NewAuthService(logger.NewDiscard(), cfg, m.users, m.memberships, m.accounts, m.otps, m.sessions, m.failures, m.mailer, m.provision, m.google, m.clock), m
 }
 
 var (
@@ -401,23 +404,37 @@ func TestRefreshRotation(t *testing.T) {
 	live := func() *dao.RefreshSession {
 		return &dao.RefreshSession{ID: "s1", FamilyID: "fam1", UserID: anu.ID, TokenHash: sha("tok"), ExpiresAt: time.Now().Add(time.Hour)}
 	}
+	usedAgo := func(d time.Duration) func() *dao.RefreshSession {
+		return func() *dao.RefreshSession {
+			s := live()
+			at := time.Now().Add(-d)
+			s.UsedAt = &at
+			return s
+		}
+	}
+	dbDown := errors.New("connection reset")
 	tests := []struct {
 		name       string
 		session    func() *dao.RefreshSession
+		reread     func() *dao.RefreshSession // second ByHash after a lost MarkUsed race
 		lookupErr  error
 		markUsed   *bool // nil: MarkUsed not expected
+		userErr    error
 		wantRevoke bool
 		wantStatus int // 0 = success
 	}{
 		{name: "rotates within the same family", session: live, markUsed: ptr(true)},
 		{name: "unknown token", lookupErr: apperrors.ErrRepoNotFound, wantStatus: 401},
-		{name: "reuse of a rotated token revokes the family", wantRevoke: true, wantStatus: 401, session: func() *dao.RefreshSession {
+		{name: "database error on lookup is 503, not a sign-out", lookupErr: dbDown, wantStatus: 503},
+		{name: "reuse within the grace window issues a new pair (reply was lost)", session: usedAgo(10 * time.Second)},
+		{name: "reuse after the grace window revokes the family", session: usedAgo(constants.RefreshReuseGrace + time.Second), wantRevoke: true, wantStatus: 401},
+		{name: "lost race on MarkUsed to a fresh rotation issues a new pair", session: live, markUsed: ptr(false), reread: usedAgo(0)},
+		{name: "lost race on MarkUsed to a revocation is 401", session: live, markUsed: ptr(false), wantStatus: 401, reread: func() *dao.RefreshSession {
 			s := live()
 			now := time.Now()
-			s.UsedAt = &now
+			s.RevokedAt = &now
 			return s
 		}},
-		{name: "lost race on MarkUsed revokes the family", session: live, markUsed: ptr(false), wantRevoke: true, wantStatus: 401},
 		{name: "revoked session", wantStatus: 401, session: func() *dao.RefreshSession {
 			s := live()
 			now := time.Now()
@@ -429,15 +446,22 @@ func TestRefreshRotation(t *testing.T) {
 			s.ExpiresAt = time.Now().Add(-time.Minute)
 			return s
 		}},
+		{name: "database error loading the user is 503", session: live, markUsed: ptr(true), userErr: dbDown, wantStatus: 503},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			var newSess *dao.RefreshSession
 			svc, _ := createAuthService(ctrl, func(m *authMocks) {
-				if tc.lookupErr != nil {
+				switch {
+				case tc.lookupErr != nil:
 					m.sessions.EXPECT().ByHash(gomock.Any(), sha("tok")).Return(nil, tc.lookupErr)
-				} else {
+				case tc.reread != nil:
+					gomock.InOrder(
+						m.sessions.EXPECT().ByHash(gomock.Any(), sha("tok")).Return(tc.session(), nil),
+						m.sessions.EXPECT().ByHash(gomock.Any(), sha("tok")).Return(tc.reread(), nil),
+					)
+				default:
 					m.sessions.EXPECT().ByHash(gomock.Any(), sha("tok")).Return(tc.session(), nil)
 				}
 				if tc.wantRevoke {
@@ -445,6 +469,9 @@ func TestRefreshRotation(t *testing.T) {
 				}
 				if tc.markUsed != nil {
 					m.sessions.EXPECT().MarkUsed(gomock.Any(), "s1").Return(*tc.markUsed, nil)
+				}
+				if tc.userErr != nil {
+					m.users.EXPECT().ByID(gomock.Any(), anu.ID).Return(nil, tc.userErr)
 				}
 				if tc.wantStatus == 0 {
 					m.users.EXPECT().ByID(gomock.Any(), anu.ID).Return(anu, nil).AnyTimes()
@@ -624,7 +651,7 @@ func TestRequestSignInLogsPhoneMissWithoutTheNumber(t *testing.T) {
 		_, m := createAuthService(ctrl, expect)
 		var out bytes.Buffer
 		cfg := &config.Store{AccessSecret: testSecret, Issuer: "unit", OTPResendAfter: 30 * time.Second}
-		svc := NewAuthService(logger.NewWithWriter(&out, "info"), cfg, m.users, m.memberships, m.accounts, m.otps, m.sessions, m.mailer, m.provision, m.google, m.clock)
+		svc := NewAuthService(logger.NewWithWriter(&out, "info"), cfg, m.users, m.memberships, m.accounts, m.otps, m.sessions, m.failures, m.mailer, m.provision, m.google, m.clock)
 		_, herr := svc.RequestSignIn(ctx, req)
 		requireStatus(t, herr, 404, "account_not_found")
 		require.Empty(t, m.mailer.Snapshot())
@@ -658,4 +685,53 @@ func TestRequestPhoneChangeCooldown(t *testing.T) {
 	status, _ := herr.Get()
 	require.Equal(t, 429, status)
 	require.Empty(t, m.mailer.Snapshot())
+}
+
+func TestWrongCodesLockSignInAcrossChallenges(t *testing.T) {
+	ctx := context.Background()
+	ctrl := gomock.NewController(t)
+	svc, m, ch, code := issueChallenge(t, ctrl, dao.OTPPurposeSignIn)
+	m.otps.EXPECT().Get(gomock.Any(), ch.ChallengeID).Return(ch, nil).AnyTimes()
+	m.otps.EXPECT().AddAttempt(gomock.Any(), ch.ChallengeID).Return(1, nil).Times(constants.AuthMaxFailures)
+	for i := 0; i < constants.AuthMaxFailures; i++ {
+		_, herr := svc.VerifyOTP(ctx, &request.OTPVerifyReq{ChallengeID: ch.ChallengeID, Code: "000000"})
+		requireStatus(t, herr, 401, "unauthorized")
+	}
+
+	// Now even the right code is refused, and so is a new code, until the window ends.
+	_, herr := svc.VerifyOTP(ctx, &request.OTPVerifyReq{ChallengeID: ch.ChallengeID, Code: code})
+	requireStatus(t, herr, 429, "rate_limited")
+	_, headers := herr.Get()
+	require.NotEmpty(t, headers)
+	m.users.EXPECT().ByEmail(gomock.Any(), anu.Email).Return(anuFull, nil)
+	_, herr = svc.RequestSignIn(ctx, &request.SignInReq{Identifier: anu.Email, IsEmail: true})
+	requireStatus(t, herr, 429, "rate_limited")
+	require.Len(t, m.mailer.Snapshot(), 1, "no new code is mailed while locked")
+
+	// The lock ends with the window.
+	m.clock.SetOffset(constants.AuthFailureWindow + time.Minute)
+	n, _, _ := m.failures.Get(ctx, failureKey(anu.Email), m.clock.Now())
+	require.Equal(t, 0, n)
+}
+
+func TestSuccessfulSignInClearsWrongCodeCount(t *testing.T) {
+	ctx := context.Background()
+	ctrl := gomock.NewController(t)
+	svc, m, ch, code := issueChallenge(t, ctrl, dao.OTPPurposeSignIn)
+	m.otps.EXPECT().Get(gomock.Any(), ch.ChallengeID).Return(ch, nil).Times(2)
+	m.otps.EXPECT().AddAttempt(gomock.Any(), ch.ChallengeID).Return(1, nil)
+	_, herr := svc.VerifyOTP(ctx, &request.OTPVerifyReq{ChallengeID: ch.ChallengeID, Code: "000000"})
+	requireStatus(t, herr, 401, "unauthorized")
+	n, _, _ := m.failures.Get(ctx, failureKey(anu.Email), m.clock.Now())
+	require.Equal(t, 1, n)
+
+	m.otps.EXPECT().Delete(gomock.Any(), ch.ChallengeID).Return(nil)
+	m.users.EXPECT().ByEmail(gomock.Any(), anu.Email).Return(anu, nil)
+	m.sessions.EXPECT().Save(gomock.Any(), gomock.Any()).Return(nil)
+	m.memberships.EXPECT().ForUser(gomock.Any(), anu.ID).Return(anuMember, nil)
+	expectUserResponse(m)
+	_, herr = svc.VerifyOTP(ctx, &request.OTPVerifyReq{ChallengeID: ch.ChallengeID, Code: code})
+	require.Nil(t, herr)
+	n, _, _ = m.failures.Get(ctx, failureKey(anu.Email), m.clock.Now())
+	require.Equal(t, 0, n)
 }

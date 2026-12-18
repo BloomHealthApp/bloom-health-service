@@ -147,6 +147,11 @@ func NewConfig() (*Store, error) {
 		PlayStoreURL:       strings.TrimSpace(v.GetString("profiles.playStoreUrl")),
 		AndroidCertSHA256s: splitList(v.GetString("profiles.androidCertSha256")),
 	}
+	// Vercel replaces X-Forwarded-For with the caller's address, so it can be trusted there. Without this every
+	// caller shares the proxy's per-IP rate limit bucket. An explicit TRUST_PROXY still wins.
+	if _, set := os.LookupEnv("TRUST_PROXY"); !set && os.Getenv("VERCEL") == "1" {
+		c.TrustProxy = true
+	}
 	if c.DefaultCountryCode == "" {
 		c.DefaultCountryCode = utils.DefaultCountryCode
 	}

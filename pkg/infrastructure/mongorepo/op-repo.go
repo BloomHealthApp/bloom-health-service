@@ -60,7 +60,7 @@ func (r *opRepo) Save(ctx context.Context, rec *dao.OpRecord) error {
 	d := opDoc{ID: rec.OperationID, SpaceID: rec.SpaceID, Status: rec.Status, Reason: rec.Reason, Resolved: rec.Resolved, CreatedAt: rec.CreatedAt}
 	if rec.Entity != nil {
 		d.EntityTyp = rec.Entity.Type
-		ed := toDoc(rec.Entity, rec.Entity.Seq)
+		ed := toDoc(rec.Entity, rec.Entity.Seq, rec.Entity.SeqAt)
 		d.Entity = &ed
 	}
 	if _, err := r.coll().InsertOne(ctx, d); err != nil {

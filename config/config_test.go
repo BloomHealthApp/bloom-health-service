@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -95,4 +96,51 @@ func TestNewConfigReviewLogin(t *testing.T) {
 		assert.Empty(t, cfg.ReviewCode, bad)
 		assert.NotEmpty(t, cfg.ReviewLoginProblem, bad)
 	}
+}
+
+func TestNewConfigTrustProxyOnVercel(t *testing.T) {
+	tests := []struct {
+		name   string
+		vercel string
+		trust  *string
+		want   bool
+	}{
+		{name: "off by default outside Vercel", want: false},
+		{name: "on by default on Vercel", vercel: "1", want: true},
+		{name: "explicit false wins on Vercel", vercel: "1", trust: ptr("false"), want: false},
+		{name: "explicit true works anywhere", trust: ptr("true"), want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("ACTIVE_ENV", "DEV")
+			t.Setenv("STORE", "memory")
+			t.Setenv("MAILER", "console")
+			t.Setenv("ACCESS_TOKEN_SECRET", "test-secret-test-secret-test-secret")
+			t.Setenv("VERCEL", tt.vercel)
+			if tt.trust != nil {
+				t.Setenv("TRUST_PROXY", *tt.trust)
+			} else {
+				unsetEnv(t, "TRUST_PROXY")
+			}
+
+			cfg, err := NewConfig()
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, cfg.TrustProxy)
+		})
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// unsetEnv removes key for the test and restores it afterwards (t.Setenv can only set).
+func unsetEnv(t *testing.T, key string) {
+	t.Helper()
+	old, had := os.LookupEnv(key)
+	require.NoError(t, os.Unsetenv(key))
+	t.Cleanup(func() {
+		if had {
+			_ = os.Setenv(key, old)
+		}
+	})
 }

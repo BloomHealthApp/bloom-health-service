@@ -8,7 +8,7 @@ Viper loader producing `config.Store`: `assets/{dev,stag,prod}-config.json` (emb
 - `Store.Validate` holds the production safety rules: PROD refuses `STORE=memory` and any mailer except `smtp`, because the console mailer prints OTP codes.
 
 ## Gotchas
-An environment override only works if its variable is listed in `envBindings`. `CORS_ORIGINS` (comma-separated browser origins) is empty by default, which turns CORS headers off.
+An environment override only works if its variable is listed in `envBindings`. `TRUST_PROXY` defaults to true when `VERCEL=1` and it isn't set: Vercel replaces `X-Forwarded-For` with the caller's address, and without it every caller shared the proxy's per-IP (and `/auth`) rate limit bucket. `CORS_ORIGINS` (comma-separated browser origins) is empty by default, which turns CORS headers off.
 
 - `REVIEW_LOGIN_EMAIL` + `REVIEW_LOGIN_CODE` are read straight from the environment (secrets, not in `envBindings`). `validateReviewLogin` needs both or neither, an email, and a 6-digit code that isn't `123456`, `654321` or one repeated digit. Bad values never stop startup: the review login is turned off, `ReviewLoginProblem` holds the reason, and `cmd/server` logs `review login disabled` with it (never the code). Unlike the required settings, this optional feature must not take the API down (it did once, as a 500 `FUNCTION_INVOCATION_FAILED` on Vercel).
 

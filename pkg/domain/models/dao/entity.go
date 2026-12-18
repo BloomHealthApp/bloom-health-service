@@ -7,11 +7,13 @@ import (
 // Entity is a versioned, soft-deletable record scoped to a shared space. Type-specific fields live in
 // Data and are validated by infrastructure/validation.
 type Entity struct {
-	ID        string
-	Type      string
-	SpaceID   string
-	Version   int
-	Seq       int64
+	ID      string
+	Type    string
+	SpaceID string
+	Version int
+	Seq     int64
+	// SeqAt is when Seq was taken (zero for rows written before it was stored).
+	SeqAt     time.Time
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	DeletedAt *time.Time

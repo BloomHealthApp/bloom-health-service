@@ -38,7 +38,7 @@ var services = wire.NewSet(
 )
 
 var repositoryFields = wire.FieldsOf(new(*Repositories),
-	"Users", "Spaces", "Memberships", "Entities", "Ops", "OTPs", "Sessions", "ChatSessions", "ChatMessages", "Connections", "DMs", "Cheers", "Challenges", "Accounts",
+	"Users", "Spaces", "Memberships", "Entities", "Ops", "OTPs", "Sessions", "AuthFailures", "ChatSessions", "ChatMessages", "Connections", "DMs", "Cheers", "Challenges", "Accounts",
 	"AssistantUsage", "Commands", "Pinger")
 
 var app = wire.NewSet(

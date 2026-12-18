@@ -73,3 +73,23 @@ func TestOpRepoUniqueOperationID(t *testing.T) {
 	require.NoError(t, r.Save(ctx, &dao.OpRecord{OperationID: "op", SpaceID: "s1", Status: "applied"}))
 	require.ErrorIs(t, r.Save(ctx, &dao.OpRecord{OperationID: "op", SpaceID: "s1"}), apperrors.ErrRepoConflict)
 }
+
+func TestAuthFailureRepoWindow(t *testing.T) {
+	ctx := context.Background()
+	r := memory.NewAuthFailureRepo()
+	now := time.Now()
+	n, until, _ := r.Add(ctx, "k", now, time.Hour)
+	require.Equal(t, 1, n)
+	n, _, _ = r.Add(ctx, "k", now.Add(time.Minute), time.Hour)
+	require.Equal(t, 2, n)
+	got, gotUntil, _ := r.Get(ctx, "k", now.Add(time.Minute))
+	require.Equal(t, 2, got)
+	require.Equal(t, until, gotUntil, "the window is set by the first failure")
+	got, _, _ = r.Get(ctx, "k", until)
+	require.Equal(t, 0, got, "an ended window counts nothing")
+	n, _, _ = r.Add(ctx, "k", until.Add(time.Second), time.Hour)
+	require.Equal(t, 1, n, "a failure after the window starts a new one")
+	require.NoError(t, r.Clear(ctx, "k"))
+	got, _, _ = r.Get(ctx, "k", until.Add(time.Second))
+	require.Equal(t, 0, got)
+}

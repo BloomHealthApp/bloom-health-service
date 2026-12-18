@@ -48,7 +48,7 @@ The MongoDB repositories compile but are **not covered by automated tests** (no 
 - Indexes are created on startup (`EnsureIndexes`); `ddl/mongodb/indexes.js` documents the same set and can be run with `mongosh` to provision up front.
 - No multi-document transactions: writes use single-document compare-and-swap on `version`, so any Atlas tier works.
 - Store `MONGODB_URI`, `ACCESS_TOKEN_SECRET`, SMTP credentials in the host's secret manager. `.env` is git-ignored.
-- `Dockerfile` builds a distroless image (`ACTIVE_ENV=PROD` by default). Put it behind TLS and set `TRUST_PROXY=true` only if a trusted proxy sets `X-Forwarded-For`.
+- `Dockerfile` builds a distroless image (`ACTIVE_ENV=PROD` by default). Put it behind TLS and set `TRUST_PROXY=true` only if a trusted proxy sets `X-Forwarded-For`. On Vercel (`VERCEL=1`, set by Vercel) it defaults to `true`, because Vercel replaces that header with the caller's address; an explicit `TRUST_PROXY` still wins.
 - Mailer: `console` and `smtp` implemented; add a provider (e.g. an HTTP API) by implementing `smtp.IMailer`.
 
 ## Gender, period tracker and neutral days
