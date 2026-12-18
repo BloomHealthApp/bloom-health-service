@@ -10,3 +10,5 @@
 - Turn `assistant.enabled` on only where a worker that claims `assistantCommands` is running.
 - One model round: tool results are never sent back.
 - A new tool needs: a schema and a `parseAssistantAction` case here, a `zod` schema and a planned action in the app's `features/assistant/habitActions.ts`, and both copies of the API contract.
+- The assistant is **Lily** (the app's name for it, like Siri): the prompt opens with who it is and says to answer "who are you" with Lily, LittleBy's assistant. Lily AI, the chat, has its own prompt in the worker's config.
+- Language: it replies in the language of the user's latest message, and in English when that's unclear. The old rule ("reply in the user's language") let the model answer an English command in Spanish (seen 2026-12-18). `assistant-prompt_test.go` pins both.
