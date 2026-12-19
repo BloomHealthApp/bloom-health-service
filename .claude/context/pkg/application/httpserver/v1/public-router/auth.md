@@ -6,9 +6,9 @@ Service: [auth-service.md](../../../../domain/service/auth-service.md). Contract
 |---|---|---|
 | `POST /auth/signup/request` | 202 `{status, challengeId}` | `signup\|<email>` and `signup\|<phone>`: 429, `Retry-After: 60` |
 | `POST /auth/signin/request` | 202 `{status, challengeId, maskedEmail}`; 404 `account_not_found` | `signin\|<identifier>`: 429, `Retry-After: 60` |
-| `POST /auth/otp/verify` | 200 tokens + `user` | `verify\|<challengeId>`: 429, `Retry-After: 60` |
+| `POST /auth/otp/verify` | 200 tokens + `user` | `verify\|<challengeId>`: 429, `Retry-After: 60`; 10 wrong codes per account per hour (all instances): 429 until the hour ends, also on sign-up and sign-in requests |
 | `POST /auth/google` | 200 tokens + `user` (+ `isNewUser`) | none, only `LimitAuth` |
-| `POST /auth/refresh` | 200 tokens + `user` | none, only `LimitAuth` |
+| `POST /auth/refresh` | 200 tokens + `user`; the old token still works for 60 s after rotation; 503 on a database error, never 401 | none, only `LimitAuth` |
 | `POST /auth/logout` | 204 | none, only `LimitAuth` |
 
 ## Rules

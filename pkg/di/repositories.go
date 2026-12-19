@@ -21,6 +21,7 @@ type Repositories struct {
 	Ops            mongorepo.IOpRepo
 	OTPs           mongorepo.IOTPRepo
 	Sessions       mongorepo.ISessionRepo
+	AuthFailures   mongorepo.IAuthFailureRepo
 	ChatSessions   mongorepo.IChatSessionRepo
 	ChatMessages   mongorepo.IChatMessageRepo
 	Connections    mongorepo.IConnectionRepo
@@ -36,7 +37,7 @@ type Repositories struct {
 // NewMemoryRepositories returns fresh in-memory repositories (tests and STORE=memory).
 func NewMemoryRepositories() *Repositories {
 	r := &Repositories{Users: memory.NewUserRepo(), Spaces: memory.NewSpaceRepo(), Memberships: memory.NewMembershipRepo(),
-		Entities: memory.NewEntityRepo(), Ops: memory.NewOpRepo(), OTPs: memory.NewOTPRepo(), Sessions: memory.NewSessionRepo(),
+		Entities: memory.NewEntityRepo(), Ops: memory.NewOpRepo(), OTPs: memory.NewOTPRepo(), Sessions: memory.NewSessionRepo(), AuthFailures: memory.NewAuthFailureRepo(),
 		ChatSessions: memory.NewChatSessionRepo(), ChatMessages: memory.NewChatMessageRepo(), Connections: memory.NewConnectionRepo(),
 		DMs: memory.NewDirectMessageRepo(), Cheers: memory.NewCheerRepo(), Challenges: memory.NewChallengeRepo(), AssistantUsage: memory.NewAssistantUsageRepo(), Commands: memory.NewAssistantCommandRepo(), Pinger: memory.Pinger{}}
 	r.Accounts = memory.NewAccountRepo(r.Users, r.Spaces, r.Memberships, r.Entities, r.Ops, r.OTPs, r.Sessions, r.ChatSessions, r.ChatMessages,
@@ -79,6 +80,7 @@ func NewRepositories(cfg *config.Store, log logger.ILogger) (*Repositories, func
 		Users: mongorepo.NewUserRepo(db, log), Spaces: mongorepo.NewSpaceRepo(db, log),
 		Memberships: mongorepo.NewMembershipRepo(db, log), Entities: mongorepo.NewEntityRepo(db, log),
 		Ops: mongorepo.NewOpRepo(db, log), OTPs: mongorepo.NewOTPRepo(db, log), Sessions: mongorepo.NewSessionRepo(db, log),
+		AuthFailures: mongorepo.NewAuthFailureRepo(db, log),
 		ChatSessions: mongorepo.NewChatSessionRepo(db, log), ChatMessages: mongorepo.NewChatMessageRepo(db, log),
 		Connections:    mongorepo.NewConnectionRepo(db, log),
 		DMs:            mongorepo.NewDirectMessageRepo(db, log),

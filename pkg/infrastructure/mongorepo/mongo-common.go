@@ -97,6 +97,10 @@ func EnsureIndexes(ctx context.Context, db drivers.IMongoDB) error {
 		mongo.IndexModel{Keys: asc("email", "createdAt")}); err != nil {
 		return err
 	}
+	if err := idx(constants.CollAuthFailures,
+		mongo.IndexModel{Keys: asc("expiresAt"), Options: options.Index().SetExpireAfterSeconds(0)}); err != nil {
+		return err
+	}
 	if err := idx(constants.CollChatSessions,
 		mongo.IndexModel{Keys: bson.D{{Key: "userId", Value: 1}, {Key: "updatedAt", Value: -1}}},
 		// TTL ignores documents whose deletedAt is null, so only deleted sessions expire.

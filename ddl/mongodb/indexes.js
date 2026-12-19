@@ -5,7 +5,7 @@
 //   mongosh "$MONGODB_URI" --file ddl/mongodb/indexes.js
 //
 // Collections: users, memberships, sharedSpaces, habits, dailyHabitLogs, workoutSessions, settings, periods,
-// appliedOperations, otpChallenges, refreshSessions, counters (per-space sync sequence), chatSessions, chatMessages, assistantCommands,
+// appliedOperations, otpChallenges, authFailures, refreshSessions, counters (per-space sync sequence), chatSessions, chatMessages, assistantCommands,
 // connections.
 // Writes use single-document compare-and-swap on `version`; no multi-document transactions are needed.
 
@@ -44,6 +44,7 @@ d.appliedOperations.createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 
 // Challenges are keyed by challengeId (_id); the (email, createdAt) index serves the resend cooldown lookup.
 d.otpChallenges.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 d.otpChallenges.createIndex({ email: 1, createdAt: 1 });
+d.authFailures.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 d.refreshSessions.createIndex({ tokenHash: 1 }, { unique: true });
 d.refreshSessions.createIndex({ familyId: 1 });
 d.refreshSessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });

@@ -37,6 +37,7 @@ func InitializeApp() (AppInterface, func(), error) {
 	iAccountRepo := repositories.Accounts
 	iotpRepo := repositories.OTPs
 	iSessionRepo := repositories.Sessions
+	iAuthFailureRepo := repositories.AuthFailures
 	iMailer := smtp.NewMailer(store, iLogger)
 	iSpaceRepo := repositories.Spaces
 	iEntityRepo := repositories.Entities
@@ -46,7 +47,7 @@ func InitializeApp() (AppInterface, func(), error) {
 		cleanup()
 		return nil, nil, err
 	}
-	iAuthService := service.NewAuthService(iLogger, store, iUserRepo, iMembershipRepo, iAccountRepo, iotpRepo, iSessionRepo, iMailer, iProvisionService, iGoogleVerifier, clockClock)
+	iAuthService := service.NewAuthService(iLogger, store, iUserRepo, iMembershipRepo, iAccountRepo, iotpRepo, iSessionRepo, iAuthFailureRepo, iMailer, iProvisionService, iGoogleVerifier, clockClock)
 	iUserService := service.NewUserService(iLogger, iUserRepo, iMembershipRepo, iAccountRepo, iSessionRepo, iMailer, clockClock)
 	iOpRepo := repositories.Ops
 	iSyncService := service.NewSyncService(iLogger, iEntityRepo, iOpRepo, clockClock)
@@ -110,10 +111,11 @@ func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, m
 	iAccountRepo := repos.Accounts
 	iotpRepo := repos.OTPs
 	iSessionRepo := repos.Sessions
+	iAuthFailureRepo := repos.AuthFailures
 	iSpaceRepo := repos.Spaces
 	iEntityRepo := repos.Entities
 	iProvisionService := service.NewProvisionService(log, iUserRepo, iSpaceRepo, iMembershipRepo, iEntityRepo, clk)
-	iAuthService := service.NewAuthService(log, cfg, iUserRepo, iMembershipRepo, iAccountRepo, iotpRepo, iSessionRepo, mailer, iProvisionService, google, clk)
+	iAuthService := service.NewAuthService(log, cfg, iUserRepo, iMembershipRepo, iAccountRepo, iotpRepo, iSessionRepo, iAuthFailureRepo, mailer, iProvisionService, google, clk)
 	iUserService := service.NewUserService(log, iUserRepo, iMembershipRepo, iAccountRepo, iSessionRepo, mailer, clk)
 	iOpRepo := repos.Ops
 	iSyncService := service.NewSyncService(log, iEntityRepo, iOpRepo, clk)
@@ -171,7 +173,7 @@ func InitializeTestApp(cfg *config.Store, log logger.ILogger, clk clock.Clock, m
 var services = wire.NewSet(service.NewAuthService, service.NewUserService, service.NewHabitService, service.NewDailyLogService, service.NewWorkoutService, service.NewPeriodService, service.NewSettingsService, service.NewSyncService, service.NewStatsService, service.NewProvisionService, service.NewHealthService, service.NewChatService, service.NewConnectionService, service.NewDMService, service.NewCheerService, service.NewChallengeService, service.NewAssistantService)
 
 var repositoryFields = wire.FieldsOf(new(*Repositories),
-	"Users", "Spaces", "Memberships", "Entities", "Ops", "OTPs", "Sessions", "ChatSessions", "ChatMessages", "Connections", "DMs", "Cheers", "Challenges", "Accounts",
+	"Users", "Spaces", "Memberships", "Entities", "Ops", "OTPs", "Sessions", "AuthFailures", "ChatSessions", "ChatMessages", "Connections", "DMs", "Cheers", "Challenges", "Accounts",
 	"AssistantUsage", "Commands", "Pinger")
 
 var app = wire.NewSet(ratelimit.NewSet, services,

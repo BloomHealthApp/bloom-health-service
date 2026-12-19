@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/models/dao"
 	apperrors "github.com/BloomHealthApp/bloom-health-service/pkg/errors"
@@ -69,6 +70,7 @@ func (r *entityRepo) Save(_ context.Context, e *dao.Entity) error {
 	}
 	r.seq[e.SpaceID]++
 	e.Seq = r.seq[e.SpaceID]
+	e.SeqAt = time.Now().UTC()
 	r.entities[k] = e.Clone()
 	return nil
 }

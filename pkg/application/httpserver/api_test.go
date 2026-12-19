@@ -17,6 +17,7 @@ import (
 
 	"github.com/BloomHealthApp/bloom-health-service/config"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/application/httpserver"
+	"github.com/BloomHealthApp/bloom-health-service/pkg/constants"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/di"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/bo"
 	"github.com/BloomHealthApp/bloom-health-service/pkg/domain/models/dao"
@@ -178,14 +179,23 @@ func TestAuthFlow(t *testing.T) {
 	require.Equal(t, "owner", me["role"])
 	require.Equal(t, "Anu", me["ownerDisplayName"])
 
-	// refresh rotates; reuse of old token revokes the family
+	// refresh rotates; within the grace window the old token works once more (the reply may have been lost)
 	st, r1 := e.do("POST", "/v1/auth/refresh", "", map[string]any{"refreshToken": refresh})
 	require.Equal(t, 200, st)
 	newRefresh := r1["refreshToken"].(string)
 	require.NotEqual(t, refresh, newRefresh)
+	st, r2 := e.do("POST", "/v1/auth/refresh", "", map[string]any{"refreshToken": refresh})
+	require.Equal(t, 200, st, "a retry right after rotation must not sign the user out")
+	require.NotEqual(t, newRefresh, r2["refreshToken"])
+
+	// reuse after the grace window revokes the whole family
+	e.clock.SetOffset(constants.RefreshReuseGrace + time.Second)
+	defer e.clock.SetOffset(0)
 	st, _ = e.do("POST", "/v1/auth/refresh", "", map[string]any{"refreshToken": refresh})
 	require.Equal(t, 401, st)
 	st, _ = e.do("POST", "/v1/auth/refresh", "", map[string]any{"refreshToken": newRefresh})
+	require.Equal(t, 401, st, "family must be revoked after reuse")
+	st, _ = e.do("POST", "/v1/auth/refresh", "", map[string]any{"refreshToken": r2["refreshToken"].(string)})
 	require.Equal(t, 401, st, "family must be revoked after reuse")
 }
 
@@ -577,8 +587,18 @@ func TestSyncPushIdempotencyConflictsAndPull(t *testing.T) {
 	require.Len(t, ws, 1)
 	require.NotNil(t, ws[0].(map[string]any)["deletedAt"], "tombstone")
 
-	// Caught up: nothing new.
+	// Rows just after a fresh gap (seqs overwritten moments ago) come again on the next pull, in case a write
+	// with a lower seq is still landing.
 	st, again := e.do("GET", "/v1/sync/pull?cursor="+pull["cursor"].(string), aman, nil)
+	require.Equal(t, 200, st)
+	require.Len(t, again["changes"].(map[string]any)["dailyLogs"], 1)
+
+	// Once the settle window has passed the cursor moves past them: caught up, nothing new.
+	e.clock.SetOffset(constants.SyncSettleWindow + time.Second)
+	st, settled := e.do("GET", "/v1/sync/pull?cursor="+cursor0, aman, nil)
+	require.Equal(t, 200, st)
+	st, again = e.do("GET", "/v1/sync/pull?cursor="+settled["cursor"].(string), aman, nil)
+	e.clock.SetOffset(0)
 	require.Equal(t, 200, st)
 	require.Len(t, again["changes"].(map[string]any)["dailyLogs"], 0)
 

@@ -59,7 +59,7 @@ type IAuthService interface {
 	// ConfirmPhoneChange consumes the actor's own phone-change challenge and returns the phone to save. A wrong
 	// code is a 400, not a 401: the caller is signed in, and a 401 would make clients treat the session as expired.
 	ConfirmPhoneChange(ctx context.Context, actor *bo.Actor, req *request.OTPVerifyReq) (string, apperrors.IHttpError)
-	// Refresh rotates a refresh token. Reusing an already-rotated token revokes the whole family.
+	// Refresh rotates a refresh token. Reusing a rotated token more than RefreshReuseGrace later revokes the whole family.
 	Refresh(ctx context.Context, req *request.RefreshTokenReq) (*response.AuthResponse, apperrors.IHttpError)
 	Logout(ctx context.Context, req *request.RefreshTokenReq) apperrors.IHttpError
 	// Authenticate verifies an access token and resolves user and membership from the database.
@@ -74,6 +74,7 @@ type authService struct {
 	accounts    mongorepo.IAccountRepo
 	otps        mongorepo.IOTPRepo
 	sessions    mongorepo.ISessionRepo
+	failures    mongorepo.IAuthFailureRepo
 	mailer      smtp.IMailer
 	provision   IProvisionService
 	google      drivers.IGoogleVerifier
@@ -87,9 +88,9 @@ type authService struct {
 }
 
 func NewAuthService(log logger.ILogger, cfg *config.Store, users mongorepo.IUserRepo, memberships mongorepo.IMembershipRepo,
-	accounts mongorepo.IAccountRepo, otps mongorepo.IOTPRepo, sessions mongorepo.ISessionRepo, mailer smtp.IMailer, provision IProvisionService,
-	google drivers.IGoogleVerifier, clk clock.Clock) IAuthService {
-	return &authService{log: log, users: users, memberships: memberships, accounts: accounts, otps: otps, sessions: sessions, mailer: mailer,
+	accounts mongorepo.IAccountRepo, otps mongorepo.IOTPRepo, sessions mongorepo.ISessionRepo, failures mongorepo.IAuthFailureRepo, mailer smtp.IMailer,
+	provision IProvisionService, google drivers.IGoogleVerifier, clk clock.Clock) IAuthService {
+	return &authService{log: log, users: users, memberships: memberships, accounts: accounts, otps: otps, sessions: sessions, failures: failures, mailer: mailer,
 		provision: provision, google: google, defaultTZ: cfg.DefaultTZ, clock: clk, secret: []byte(cfg.AccessSecret), issuer: cfg.Issuer, resendAfter: cfg.OTPResendAfter,
 		reviewEmail: cfg.ReviewEmail, reviewCode: cfg.ReviewCode}
 }
@@ -142,6 +143,30 @@ func randomToken() (string, error) {
 }
 
 // cooldown returns the newest challenge mailed to email while it is still inside the resend window.
+func failureKey(email string) string { return sha("signin:" + email) }
+
+// lockedOut answers 429 once the account has had AuthMaxFailures wrong codes in the current window, counted on
+// every instance. A failed lookup lets the request through: the per-challenge and per-identifier limits still apply.
+func (s *authService) lockedOut(ctx context.Context, email string) apperrors.IHttpError {
+	now := s.clock.Now()
+	n, until, err := s.failures.Get(ctx, failureKey(email), now)
+	if err != nil {
+		s.log.Error(ctx, "auth failures lookup failed", map[string]any{"err": err.Error()})
+		return nil
+	}
+	if n < constants.AuthMaxFailures {
+		return nil
+	}
+	return apperrors.TooManyRequestsError("too many wrong codes, please try again later",
+		strconv.Itoa(int(math.Ceil(until.Sub(now).Seconds()))))
+}
+
+func (s *authService) recordFailure(ctx context.Context, email string) {
+	if _, _, err := s.failures.Add(ctx, failureKey(email), s.clock.Now(), constants.AuthFailureWindow); err != nil {
+		s.log.Error(ctx, "auth failures update failed", map[string]any{"err": err.Error()})
+	}
+}
+
 func (s *authService) cooldown(ctx context.Context, email string) (*dao.OTPChallenge, time.Duration) {
 	cur, err := s.otps.LatestByEmail(ctx, email)
 	if err != nil {
@@ -208,6 +233,9 @@ func (s *authService) RequestSignUp(ctx context.Context, req *request.SignUpReq)
 	} else if !apperrors.IsNotFound(err) {
 		return nil, internalErr(s.log, ctx, "signup: phone lookup failed", err)
 	}
+	if herr := s.lockedOut(ctx, req.Email); herr != nil {
+		return nil, herr
+	}
 	if cur, wait := s.cooldown(ctx, req.Email); cur != nil {
 		return nil, apperrors.TooManyRequestsError("a code was just sent, please wait before requesting another",
 			strconv.Itoa(int(math.Ceil(wait.Seconds()))))
@@ -247,6 +275,9 @@ func (s *authService) RequestSignIn(ctx context.Context, req *request.SignInReq)
 	}
 	email := request.NormalizeEmail(u.Email)
 	masked := utils.MaskEmail(email)
+	if herr := s.lockedOut(ctx, email); herr != nil {
+		return nil, herr
+	}
 	if cur, _ := s.cooldown(ctx, email); cur != nil && cur.Purpose == dao.OTPPurposeSignIn {
 		return &response.ChallengeResponse{Status: "sent", ChallengeID: cur.ChallengeID, MaskedEmail: masked}, nil // code already mailed
 	}
@@ -271,15 +302,20 @@ func (s *authService) VerifyOTP(ctx context.Context, req *request.OTPVerifyReq) 
 		_ = s.otps.Delete(ctx, ch.ChallengeID)
 		return nil, invalid
 	}
+	if herr := s.lockedOut(ctx, ch.Email); herr != nil {
+		return nil, herr
+	}
 	if subtle.ConstantTimeCompare([]byte(s.otpHash(ch.ChallengeID, req.Code)), []byte(ch.CodeHash)) != 1 {
 		if n, _ := s.otps.AddAttempt(ctx, ch.ChallengeID); n >= constants.OTPMaxAttempts {
 			_ = s.otps.Delete(ctx, ch.ChallengeID)
 		}
+		s.recordFailure(ctx, ch.Email)
 		return nil, invalid
 	}
 	if err := s.otps.Delete(ctx, ch.ChallengeID); err != nil {
 		return nil, internalErr(s.log, ctx, "otp: delete failed", err)
 	}
+	_ = s.failures.Clear(ctx, failureKey(ch.Email))
 	var u *dao.User
 	switch ch.Purpose {
 	case dao.OTPPurposeSignUp:
@@ -461,32 +497,59 @@ func (s *authService) issue(ctx context.Context, u *dao.User, family string) (*r
 		User: buildUserResponse(ctx, s.users, s.memberships, u, m)}, nil
 }
 
+// Refresh rotates a refresh token. A database failure is never a 401: the app signs the user out on 401, and that
+// wipes their unsynced changes.
 func (s *authService) Refresh(ctx context.Context, req *request.RefreshTokenReq) (*response.AuthResponse, apperrors.IHttpError) {
 	invalid := apperrors.UnauthorizedError("invalid refresh token")
-	sess, err := s.sessions.ByHash(ctx, sha(req.RefreshToken))
-	if err != nil {
-		return nil, invalid
+	hash := sha(req.RefreshToken)
+	sess, herr := s.liveSession(ctx, hash, invalid)
+	if herr != nil {
+		return nil, herr
 	}
-	if sess.RevokedAt != nil || s.clock.Now().After(sess.ExpiresAt) {
-		return nil, invalid
+	if sess.UsedAt == nil {
+		ok, err := s.sessions.MarkUsed(ctx, sess.ID)
+		if err != nil {
+			return nil, internalErr(s.log, ctx, "session rotate failed", err)
+		}
+		if !ok {
+			// Used or revoked since we read it: decide again on the fresh record.
+			if sess, herr = s.liveSession(ctx, hash, invalid); herr != nil {
+				return nil, herr
+			}
+			if sess.UsedAt == nil {
+				return nil, unavailableErr(s.log, ctx, "session rotate failed", errors.New("session changed during rotation"))
+			}
+		}
 	}
-	if sess.UsedAt != nil {
-		_ = s.sessions.RevokeFamily(ctx, sess.FamilyID)
-		return nil, invalid
-	}
-	ok, err := s.sessions.MarkUsed(ctx, sess.ID)
-	if err != nil {
-		return nil, internalErr(s.log, ctx, "session rotate failed", err)
-	}
-	if !ok {
+	if sess.UsedAt != nil && s.clock.Now().Sub(*sess.UsedAt) > constants.RefreshReuseGrace {
+		// Reuse after the grace window suggests a stolen token.
 		_ = s.sessions.RevokeFamily(ctx, sess.FamilyID)
 		return nil, invalid
 	}
 	u, err := s.users.ByID(ctx, sess.UserID)
 	if err != nil {
-		return nil, invalid
+		if apperrors.IsNotFound(err) {
+			return nil, invalid
+		}
+		return nil, unavailableErr(s.log, ctx, "refresh user lookup failed", err)
 	}
 	return s.issue(ctx, u, sess.FamilyID)
+}
+
+// liveSession loads the session for a refresh token hash: 401 if it is unknown, revoked or expired, 503 if the
+// database fails.
+func (s *authService) liveSession(ctx context.Context, hash string, invalid apperrors.IHttpError) (*dao.RefreshSession, apperrors.IHttpError) {
+	sess, err := s.sessions.ByHash(ctx, hash)
+	if err != nil {
+		if apperrors.IsNotFound(err) {
+			return nil, invalid
+		}
+		return nil, unavailableErr(s.log, ctx, "refresh session lookup failed", err)
+	}
+	if sess.RevokedAt != nil || s.clock.Now().After(sess.ExpiresAt) {
+		return nil, invalid
+	}
+	return sess, nil
 }
 
 func (s *authService) Logout(ctx context.Context, req *request.RefreshTokenReq) apperrors.IHttpError {

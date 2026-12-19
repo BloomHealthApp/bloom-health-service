@@ -11,6 +11,8 @@ Passwordless sign-up and sign-in by emailed code or Google ID token, JWT access 
 - `Authenticate` answers 401 only for a bad or expired token or an unknown user. A database error while loading the user or membership is 503 (`unavailableErr`), because a 401 makes the app refresh tokens and, if that fails too, sign the user out. `internalErr` also turns timeouts and network errors (`isTimeout`) into 503, for every service that uses it.
 - `Authenticate` takes the role from the database, never from the token. It only accepts HS256 with the configured issuer and an expiry.
 - Compare OTP hashes with `subtle.ConstantTimeCompare`.
+- **Wrong-code lock:** every wrong code in `VerifyOTP` adds one to `IAuthFailureRepo` under `failureKey(email)` (a hash, never the email). At `AuthMaxFailures` within `AuthFailureWindow`, `RequestSignUp`, `RequestSignIn` and `VerifyOTP` answer 429 `rate_limited` with `Retry-After` until the window ends, even for the right code. A correct code clears the count. A failed lookup lets the request through (logged), so a counter outage never blocks sign-in. The review login is not exempt. `ConfirmPhoneChange` doesn't count: the caller is already signed in.
+- **Refresh:** a token reused within `RefreshReuseGrace` (60 s) of its rotation gets a new pair in the same family; later reuse revokes the family. A lost `MarkUsed` race re-reads the session and decides again. Only an unknown, revoked or expired token (or a missing user) is 401; a database error is 503.
 - `Authenticate` rejects an account whose deletion date has passed, and sets `Actor.DeleteAfter` for a pending one (for a viewer, from the space owner via `spaceOwner`). Sign-in request and verify run `eraseIfOverdue` first, so an overdue account is erased and answers like an unknown one.
 - **Review login (Google Play):** when `REVIEW_LOGIN_EMAIL`/`REVIEW_LOGIN_CODE` are set, a *sign-in* challenge for that email is hashed from the fixed code and not mailed (logged as `signin: review account, code not mailed`). Sign-up and phone-change codes are always random and mailed, so the account must first be created with a real emailed code, and an unknown review email still gets the usual decoy. Attempts, rate limits and the cooldown apply unchanged. The account is an ordinary owner with its own private space.
 
@@ -18,7 +20,8 @@ Passwordless sign-up and sign-in by emailed code or Google ID token, JWT access 
 
 ## Why
 - The OTP HMAC includes the challenge id, so a stored hash can't be reused for another challenge.
-- Refresh tokens are stored as SHA-256. Reusing a rotated token revokes the whole family, because reuse suggests theft.
+- Refresh tokens are stored as SHA-256. Reusing a rotated token revokes the whole family, because reuse suggests theft. The 60 s grace exists because a phone on a bad network often loses the refresh reply and retries with the old token; without it that user was signed out, and signing out wipes the app's unsynced changes.
+- The wrong-code lock lives in MongoDB because the in-process limits reset per Vercel instance: with only the 30 s resend cooldown and 5 tries per code, one account could take about 14,000 guesses a day.
 
 - The verifier wraps `google.golang.org/api/idtoken`, which never checks `iss` and also accepts ES256 tokens signed with Google's IAP keys. `pkg/drivers/google-verifier.go` pins the issuer and the audience before the signature check. Keep that if the library is swapped.
 

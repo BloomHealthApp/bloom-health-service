@@ -319,14 +319,30 @@ func (s *syncService) Pull(ctx context.Context, a *bo.Actor, req *request.SyncPu
 		out.HasMore = true
 		rows = rows[:limit]
 	}
+	// Seqs are taken before the write, so writes can land out of order. A missing seq right before a row taken
+	// within SyncSettleWindow may still be written: the rows are sent, but the cursor stays before the gap, so the
+	// next pull sends them again and also gets the late row. Older gaps are seqs overwritten by a later save or
+	// left by a failed one.
+	now := s.clock.Now()
+	cursor, prev, held := req.After, req.After, false
 	for i := range rows {
-		out.Cursor = utils.EncodeCursor(rows[i].Seq) // advances over filtered rows too
+		if !held && rows[i].Seq != prev+1 && now.Sub(rows[i].SeqAt) < constants.SyncSettleWindow {
+			held = true
+		}
+		if !held {
+			cursor = rows[i].Seq // advances over filtered rows too
+		}
+		prev = rows[i].Seq
 		// Period data is private to the owner: never returned to viewers (and never when the actor has no owner role).
 		if rows[i].Type == entitytype.Period && !a.IsOwner() {
 			continue
 		}
 		k := changeKeys[rows[i].Type]
 		out.Changes[k] = append(out.Changes[k], rows[i].Public())
+	}
+	out.Cursor = utils.EncodeCursor(cursor)
+	if held {
+		out.HasMore = false // the same cursor would return the same page
 	}
 	return out, nil
 }
